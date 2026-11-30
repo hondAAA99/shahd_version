@@ -1,7 +1,7 @@
 {
   "common": {
-    "appTitle": "Point of Sale",
-    "appDescription": "A modern point of sale management application.",
+    "appTitle": "Jacob",
+    "appDescription": "A modern Jacob management application.",
     "language": "Language",
     "english": "English",
     "arabic": "Arabic",
@@ -9,7 +9,7 @@
     "toggleThemeTitle": "Toggle light and dark themes"
   },
   "application": {
-    "name": "Point of Sale",
+    "name": "Jacob",
     "tagline": "Retail management",
     "navigation": "Application navigation",
     "openNavigation": "Open navigation",
@@ -31,7 +31,7 @@
   "auth": {
     "eyebrow": "Secure workspace access",
     "title": "Welcome back",
-    "description": "Sign in to continue to your point of sale workspace and manage daily operations.",
+    "description": "Sign in to continue to your Jacob workspace and manage daily operations.",
     "formTitle": "Sign in",
     "formDescription": "Enter your account credentials to continue.",
     "email": "Email address",
@@ -922,6 +922,11 @@
   "products": {
     "title": "Product Catalogue",
     "description": "Manage the products registered in your system.",
+    "sections": {
+      "label": "Product sections",
+      "products": "Products",
+      "types": "Product types"
+    },
     "actions": {
       "add": "Add Product",
       "edit": "Edit",
@@ -1730,7 +1735,7 @@
   "designSystem": {
     "eyebrow": "POS / FOUNDATION",
     "title": "Design system",
-    "intro": "A practical foundation for a clear, consistent point of sale experience.",
+    "intro": "A practical foundation for a clear, consistent Jacob experience.",
     "typography": {
       "title": "Typography",
       "description": "A flexible system with Arabic-friendly system fallbacks.",

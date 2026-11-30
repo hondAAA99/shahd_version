@@ -16,7 +16,6 @@ export function generateStaticParams() {
     .filter(
       (item) =>
         item.href !== "/dashboard" &&
-        item.href !== "/product-types" &&
         item.href !== "/products" &&
         item.href !== "/inventory" &&
         item.href !== "/branch-inventory" &&
@@ -24,7 +23,6 @@ export function generateStaticParams() {
         item.href !== "/stock-transfers" &&
         item.href !== "/branches" &&
         item.href !== "/suppliers" &&
-        item.href !== "/supplier-deposits" &&
         item.href !== "/supplier-transactions" &&
         item.href !== "/employees" &&
         item.href !== "/sales" &&

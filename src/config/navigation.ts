@@ -1,9 +1,7 @@
 import {
   ArrowLeftRight,
-  Boxes,
   Building2,
   ChartNoAxesCombined,
-  CalendarDays,
   ContactRound,
   CreditCard,
   History,
@@ -54,12 +52,6 @@ export const navigationGroups = [
     id: "productsInventory",
     items: [
       {
-        id: "productTypes",
-        href: "/product-types",
-        permission: "product-types:read",
-        icon: Boxes,
-      },
-      {
         id: "products",
         href: "/products",
         permission: "products:read",
@@ -99,12 +91,6 @@ export const navigationGroups = [
         href: "/suppliers",
         permission: "suppliers:read",
         icon: Truck,
-      },
-      {
-        id: "supplierDeposits",
-        href: "/supplier-deposits",
-        permission: "supplier-deposits:read",
-        icon: CalendarDays,
       },
       {
         id: "supplierTransactions",

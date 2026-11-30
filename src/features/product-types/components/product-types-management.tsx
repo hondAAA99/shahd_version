@@ -24,7 +24,7 @@ import { DeleteProductTypeSheet } from "./delete-product-type-sheet";
 import { ProductTypeFormSheet } from "./product-type-form-sheet";
 import { ProductTypesTable } from "./product-types-table";
 
-export function ProductTypesManagement() {
+export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: boolean } = {}) {
   const t = useTranslations("productTypes");
   const activeLocale = useLocale() === "ar" ? "ar" : "en";
   const router = useRouter();
@@ -167,12 +167,14 @@ export function ProductTypesManagement() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="type-page-title">{t("title")}</h1>
-          <p className="type-secondary mt-2">{t("description")}</p>
-        </div>
+        {!hideHeader && (
+          <div>
+            <h1 className="type-page-title">{t("title")}</h1>
+            <p className="type-secondary mt-2">{t("description")}</p>
+          </div>
+        )}
         {canCreate && (
-          <Button type="button" onClick={openCreateForm} className="w-full sm:w-auto">
+          <Button type="button" onClick={openCreateForm} className={`w-full sm:w-auto ${hideHeader ? "sm:ms-auto" : ""}`}>
             <Plus aria-hidden="true" />
             {t("actions.add")}
           </Button>
