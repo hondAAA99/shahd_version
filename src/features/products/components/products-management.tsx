@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/providers/auth-provider";
@@ -19,6 +19,7 @@ import {
 import type { ProductDetail, ProductFormValues, ProductPage } from "../types/product";
 import { DeleteProductSheet } from "./delete-product-sheet";
 import { ProductDetailsSheet } from "./product-details-sheet";
+import { ProductTypesManagement } from "@/features/product-types/components/product-types-management";
 import { ProductFormSheet } from "./product-form-sheet";
 import { ProductsTable } from "./products-table";
 
@@ -26,7 +27,9 @@ const pageSizes = [5, 10, 20] as const;
 
 export function ProductsManagement() {
   const t = useTranslations("products");
+  const locale = useLocale();
   const router = useRouter();
+  const [section, setSection] = useState<"products" | "types">("products");
   const { token, user, logout } = useAuth();
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
   const [products, setProducts] = useState<ProductPage>({
@@ -225,6 +228,8 @@ export function ProductsManagement() {
     setPage(1);
   }
 
+  const sections = ["products", "types"] as const;
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -232,7 +237,7 @@ export function ProductsManagement() {
           <h1 className="type-page-title">{t("title")}</h1>
           <p className="type-secondary mt-2">{t("description")}</p>
         </div>
-        {canCreate && (
+        {section === "products" && canCreate && (
           <Button
             type="button"
             onClick={openCreateForm}
@@ -244,84 +249,132 @@ export function ProductsManagement() {
         )}
       </header>
 
-      {feedback && (
-        <p role="status" className="text-sm text-success">
-          {feedback}
-        </p>
-      )}
+      <div role="tablist" aria-label={t("sections.label")} className="flex gap-1 overflow-x-auto border-b border-border">
+        {sections.map((item, index) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={section === item}
+            id={`products-tab-${item}`}
+            onClick={() => setSection(item)}
+            onKeyDown={(event) => {
+              const isNextKey = event.key === (locale === "ar" ? "ArrowLeft" : "ArrowRight");
+              const isPreviousKey = event.key === (locale === "ar" ? "ArrowRight" : "ArrowLeft");
+              const nextIndex = isNextKey
+                ? (index + 1) % sections.length
+                : isPreviousKey
+                  ? (index - 1 + sections.length) % sections.length
+                  : event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? sections.length - 1
+                      : null;
+              if (nextIndex !== null) {
+                event.preventDefault();
+                setSection(sections[nextIndex]);
+                event.currentTarget.parentElement
+                  ?.querySelectorAll<HTMLButtonElement>("[role=\"tab\"]")[nextIndex]
+                  ?.focus();
+              }
+            }}
+            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+              section === item
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t(`sections.${item}` as "sections.products" | "sections.types")}
+          </button>
+        ))}
+      </div>
 
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("feedback.loading")}</p>
+      {section === "products" ? (
+        <section role="tabpanel" id="products-panel-products" aria-labelledby="products-tab-products" tabIndex={0} className="space-y-4">
+          {feedback && (
+            <p role="status" className="text-sm text-success">
+              {feedback}
+            </p>
+          )}
+
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">{t("feedback.loading")}</p>
+          ) : (
+            <ProductsTable
+              products={visibleProducts}
+              productTypes={productTypes}
+              query={query}
+              productTypeId={productTypeId}
+              hasProducts={products.totalItems > 0}
+              canCreate={canCreate}
+              canEdit={canEdit}
+              canDelete={canDelete}
+              onQueryChange={(value) => {
+                setQuery(value);
+                setPage(1);
+                setFeedback("");
+              }}
+              onProductTypeChange={(id) => {
+                setProductTypeId(id);
+                setPage(1);
+                setFeedback("");
+              }}
+              onClearFilters={clearFilters}
+              onPageChange={setPage}
+              onPageSizeChange={(value) => {
+                const nextPageSize = pageSizes.find((size) => size === value);
+                if (nextPageSize !== undefined) {
+                  setPageSize(nextPageSize);
+                  setPage(1);
+                }
+              }}
+              onAdd={openCreateForm}
+              onView={(product) => {
+                setViewingProduct(product);
+                setFeedback("");
+              }}
+              onEdit={openEditForm}
+              onDelete={(product) => {
+                setDeletingProduct(product);
+                setFeedback("");
+              }}
+            />
+          )}
+
+          <ProductFormSheet
+            key={`${editorOpen}:${editingProduct?._id ?? "new"}`}
+            open={editorOpen}
+            product={editingProduct}
+            productTypes={productTypes}
+            onOpenChange={closeEditor}
+            onSubmit={handleSave}
+          />
+          <ProductDetailsSheet
+            product={viewingProduct}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            onOpenChange={(open) => {
+              if (!open) setViewingProduct(null);
+            }}
+            onEdit={openEditForm}
+            onDelete={(product) => {
+              setDeletingProduct(product);
+              setViewingProduct(null);
+            }}
+          />
+          <DeleteProductSheet
+            product={deletingProduct}
+            onOpenChange={(open) => {
+              if (!open) setDeletingProduct(null);
+            }}
+            onConfirm={handleDelete}
+          />
+        </section>
       ) : (
-        <ProductsTable
-          products={visibleProducts}
-          productTypes={productTypes}
-          query={query}
-          productTypeId={productTypeId}
-          hasProducts={products.totalItems > 0}
-          canCreate={canCreate}
-          canEdit={canEdit}
-          canDelete={canDelete}
-          onQueryChange={(value) => {
-            setQuery(value);
-            setPage(1);
-            setFeedback("");
-          }}
-          onProductTypeChange={(id) => {
-            setProductTypeId(id);
-            setPage(1);
-            setFeedback("");
-          }}
-          onClearFilters={clearFilters}
-          onPageChange={setPage}
-          onPageSizeChange={(value) => {
-            const nextPageSize = pageSizes.find((size) => size === value);
-            if (nextPageSize !== undefined) {
-              setPageSize(nextPageSize);
-              setPage(1);
-            }
-          }}
-          onAdd={openCreateForm}
-          onView={(product) => {
-            setViewingProduct(product);
-            setFeedback("");
-          }}
-          onEdit={openEditForm}
-          onDelete={(product) => {
-            setDeletingProduct(product);
-            setFeedback("");
-          }}
-        />
+        <section role="tabpanel" id="products-panel-types" aria-labelledby="products-tab-types" tabIndex={0}>
+          <ProductTypesManagement hideHeader />
+        </section>
       )}
-
-      <ProductFormSheet
-        key={`${editorOpen}:${editingProduct?._id ?? "new"}`}
-        open={editorOpen}
-        product={editingProduct}
-        productTypes={productTypes}
-        onOpenChange={closeEditor}
-        onSubmit={handleSave}
-      />
-      <ProductDetailsSheet
-        product={viewingProduct}
-        canEdit={canEdit}
-        canDelete={canDelete}
-        onOpenChange={(open) => {
-          if (!open) setViewingProduct(null);
-        }}
-        onEdit={openEditForm}
-        onDelete={(product) => {
-          setDeletingProduct(product);
-          setViewingProduct(null);
-        }}
-      />
-      <DeleteProductSheet
-        product={deletingProduct}
-        onOpenChange={(open) => {
-          if (!open) setDeletingProduct(null);
-        }}
-        onConfirm={handleDelete}
-      />
     </div>
   );
 }
