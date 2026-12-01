@@ -35,7 +35,7 @@ export function AppHeader({
   const navigation = useTranslations("navigation");
   const profile = useTranslations("profile");
   const employees = useTranslations("employees");
-  const { user, logout } = useAuth();
+  const { user, logout, isDevelopmentAdmin } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const currentPage = getNavigationItem(pathname);
@@ -148,18 +148,22 @@ export function AppHeader({
                 <Settings aria-hidden="true" />
                 {profile("settingsAction")}
               </button>
-              <div className="my-1 border-t border-border" />
-              <button
-                type="button"
-                onClick={() => {
-                  logout();
-                  router.replace("/login");
-                }}
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-start text-sm text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
-              >
-                <LogOut aria-hidden="true" />
-                {profile("signOutAction")}
-              </button>
+              {!isDevelopmentAdmin && (
+                <>
+                  <div className="my-1 border-t border-border" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      router.replace("/login");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-start text-sm text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+                  >
+                    <LogOut aria-hidden="true" />
+                    {profile("signOutAction")}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </details>

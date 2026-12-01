@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/features/auth/providers/auth-provider";
 
 type AppShellProps = {
   children: ReactNode;
@@ -12,6 +13,7 @@ type AppShellProps = {
 
 export function AppShell({ children }: AppShellProps) {
   const app = useTranslations("application");
+  const { isDevelopmentAdmin } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -83,6 +85,14 @@ export function AppShell({ children }: AppShellProps) {
           }}
         />
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          {isDevelopmentAdmin && (
+            <p
+              role="status"
+              className="mb-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
+            >
+              {app("developmentAdminNotice")}
+            </p>
+          )}
           {children}
         </main>
       </div>

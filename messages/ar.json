@@ -17,7 +17,8 @@
     "collapseSidebar": "طي الشريط الجانبي",
     "expandSidebar": "توسيع الشريط الجانبي",
     "workspaceLabel": "مساحة العمل",
-    "workspaceName": "الإدارة"
+    "workspaceName": "الإدارة",
+    "developmentAdminNotice": "وضع المسؤول للتطوير: هذه هوية محلية للواجهة فقط. تظل طلبات واجهة الخادم بحاجة إلى مصادقة."
   },
   "profile": {
     "openMenu": "فتح قائمة المستخدم",
