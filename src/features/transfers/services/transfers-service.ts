@@ -29,7 +29,7 @@ export async function listTransfers(
   },
 ): Promise<TransferPage> {
   const response = await apiClient.get<TransferListApiResponse>(
-    "/stock/transfers",
+    "/inventory/transfers",
     {
       token,
       params: {
@@ -78,7 +78,7 @@ export async function getTransfer(
   token: string,
   id: string,
 ): Promise<TransferItem> {
-  return apiClient.get<TransferItem>(`/stock/transfers/${id}`, { token });
+  return apiClient.get<TransferItem>(`/inventory/transfers/${id}`, { token });
 }
 
 export async function createTransfer(
@@ -86,7 +86,7 @@ export async function createTransfer(
   request: CreateTransferDto,
 ): Promise<{ message: string }> {
   return apiClient.post<{ message: string }>(
-    "/stock/transfers",
+    "/inventory/transfers",
     request,
     { token },
   );
@@ -98,7 +98,7 @@ export async function updateTransfer(
   request: UpdateTransferDto,
 ): Promise<{ message: string }> {
   return apiClient.patch<{ message: string }>(
-    `/stock/transfers/${id}`,
+    `/inventory/transfers/${id}`,
     request,
     { token },
   );
@@ -108,7 +108,7 @@ export async function deleteTransfer(
   token: string,
   id: string,
 ): Promise<{ message: string }> {
-  return apiClient.del<{ message: string }>(`/stock/transfers/${id}`, {
+  return apiClient.del<{ message: string }>(`/inventory/transfers/${id}`, {
     token,
   });
 }

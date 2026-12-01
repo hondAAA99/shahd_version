@@ -32,6 +32,8 @@ import type {
   UpdateStockDto,
 } from "../types/stock";
 import { DeleteStockSheet } from "./delete-stock-sheet";
+import { InventoriesManagement } from "./inventories-management";
+import { InventoryStockManagement } from "./inventory-stock-management";
 import { StockDetailsSheet } from "./stock-details-sheet";
 import { StockFormSheet } from "./stock-form-sheet";
 import { StockTable } from "./stock-table";
@@ -57,7 +59,53 @@ async function listAllCatalogueProducts(token: string): Promise<ProductDetail[]>
   return products;
 }
 
+type InventorySection = "stock" | "inventories" | "inventoryStocks";
+
 export function InventoryManagement() {
+  const t = useTranslations("inventory");
+  const [section, setSection] = useState<InventorySection>("stock");
+  const sections: InventorySection[] = [
+    "stock",
+    "inventories",
+    "inventoryStocks",
+  ];
+
+  return (
+    <div className="mx-auto w-full max-w-[90rem] space-y-6">
+      <nav
+        aria-label={t("sections.navigationLabel")}
+        className="flex flex-wrap gap-2 border-b border-border pb-3"
+      >
+        {sections.map((key) => (
+          <Button
+            key={key}
+            id={`inventory-tab-${key}`}
+            type="button"
+            aria-pressed={section === key}
+            variant={section === key ? "default" : "outline"}
+            onClick={() => setSection(key)}
+          >
+            {t(`sections.tabs.${key}`)}
+          </Button>
+        ))}
+      </nav>
+
+      <div
+        id={`inventory-panel-${section}`}
+      >
+        {section === "stock" ? (
+          <MainStockManagement />
+        ) : section === "inventories" ? (
+          <InventoriesManagement />
+        ) : (
+          <InventoryStockManagement />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MainStockManagement() {
   const t = useTranslations("inventory");
   const router = useRouter();
   const { token, user, logout } = useAuth();

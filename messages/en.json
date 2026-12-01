@@ -1010,6 +1010,111 @@
   "inventory": {
     "title": "Stock Management",
     "description": "Manage product stock quantities and current prices.",
+    "sections": {
+      "navigationLabel": "Inventory management sections",
+      "tabs": {
+        "stock": "Stock Management",
+        "inventories": "Inventories",
+        "inventoryStocks": "Inventory Stocks"
+      },
+      "inventories": {
+        "title": "Inventories Management",
+        "description": "Create and manage the inventories used by your branches.",
+        "actions": {
+          "add": "Add Inventory",
+          "create": "Create inventory",
+          "editNamed": "Edit inventory {name}",
+          "deleteNamed": "Delete inventory {name}"
+        },
+        "table": {
+          "branchName": "Branch Name"
+        },
+        "empty": {
+          "title": "No inventories yet",
+          "description": "Add an inventory to get started."
+        },
+        "form": {
+          "addTitle": "Add Inventory",
+          "editTitle": "Edit Inventory",
+          "description": "Enter the branch name for this inventory.",
+          "branchName": "Branch Name",
+          "required": "Enter a branch name."
+        },
+        "delete": {
+          "title": "Delete inventory?",
+          "description": "This will remove “{name}” from the inventory list."
+        },
+        "feedback": {
+          "loading": "Loading inventories…",
+          "created": "Inventory created.",
+          "updated": "Inventory updated.",
+          "deleted": "Inventory deleted.",
+          "loadError": "Inventories could not be loaded.",
+          "saveError": "The inventory could not be saved.",
+          "deleteError": "The inventory could not be deleted."
+        }
+      },
+      "inventoryStocks": {
+        "title": "Inventory Stocks",
+        "description": "Manage stock assignments within a selected inventory.",
+        "actions": {
+          "add": "Add Stock to Inventory",
+          "create": "Add stock",
+          "editNamed": "Edit inventory stock {name}",
+          "deleteNamed": "Remove inventory stock {name}"
+        },
+        "filter": {
+          "inventory": "Inventory",
+          "selectInventory": "Select an inventory"
+        },
+        "search": {
+          "label": "Search inventory stock",
+          "placeholder": "Search by serial number"
+        },
+        "resultsCount": "{count} stock assignments in {inventory}",
+        "table": {
+          "product": "Product",
+          "notAvailable": "Not available"
+        },
+        "empty": {
+          "selectTitle": "Select an inventory",
+          "selectDescription": "Choose an inventory to view and manage its stocks.",
+          "noMatchesTitle": "No matching inventory stocks",
+          "noMatchesDescription": "Try another serial number or status.",
+          "noRecordsTitle": "No stocks in this inventory",
+          "noRecordsDescription": "Add a stock record to this inventory to get started."
+        },
+        "form": {
+          "addTitle": "Add Stock to Inventory",
+          "editTitle": "Update Inventory Stock",
+          "addDescription": "Assign an existing stock record to the selected inventory.",
+          "editDescription": "Update the status of this inventory stock assignment.",
+          "stock": "In-stock item",
+          "selectStock": "Select an in-stock item",
+          "loadingStocks": "Loading in-stock items…",
+          "noAvailableStocks": "There are no in-stock items available to assign.",
+          "selectStockRequired": "Select an in-stock item.",
+          "stockQuantity": "{quantity} available",
+          "quantity": "Inventory Quantity",
+          "validation": "Enter a whole number quantity of zero or greater."
+        },
+        "delete": {
+          "title": "Remove stock from inventory?",
+          "description": "This will remove the assignment for serial number “{serial}”."
+        },
+        "feedback": {
+          "loading": "Loading inventory stocks…",
+          "created": "Stock added to inventory.",
+          "updated": "Inventory stock updated.",
+          "deleted": "Stock removed from inventory.",
+          "loadError": "Inventory stocks could not be loaded.",
+          "inventoriesError": "Inventories could not be loaded.",
+          "availableStocksError": "In-stock items could not be loaded.",
+          "saveError": "The inventory stock could not be saved.",
+          "deleteError": "The inventory stock could not be removed."
+        }
+      }
+    },
     "actions": {
       "add": "Add Stock",
       "view": "View",

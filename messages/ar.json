@@ -1010,6 +1010,111 @@
   "inventory": {
     "title": "إدارة المخزون",
     "description": "أدِر كميات مخزون المنتجات وأسعارها الحالية.",
+    "sections": {
+      "navigationLabel": "أقسام إدارة المخزون",
+      "tabs": {
+        "stock": "إدارة المخزون",
+        "inventories": "المستودعات",
+        "inventoryStocks": "مخزون المستودعات"
+      },
+      "inventories": {
+        "title": "إدارة المستودعات",
+        "description": "أنشئ المستودعات المستخدمة في الفروع وأدِرها.",
+        "actions": {
+          "add": "إضافة مستودع",
+          "create": "إنشاء مستودع",
+          "editNamed": "تعديل المستودع {name}",
+          "deleteNamed": "حذف المستودع {name}"
+        },
+        "table": {
+          "branchName": "اسم الفرع"
+        },
+        "empty": {
+          "title": "لا توجد مستودعات بعد",
+          "description": "أضف مستودعًا للبدء."
+        },
+        "form": {
+          "addTitle": "إضافة مستودع",
+          "editTitle": "تعديل المستودع",
+          "description": "أدخل اسم الفرع لهذا المستودع.",
+          "branchName": "اسم الفرع",
+          "required": "أدخل اسم الفرع."
+        },
+        "delete": {
+          "title": "حذف المستودع؟",
+          "description": "سيؤدي ذلك إلى إزالة «{name}» من قائمة المستودعات."
+        },
+        "feedback": {
+          "loading": "جارٍ تحميل المستودعات…",
+          "created": "تم إنشاء المستودع.",
+          "updated": "تم تحديث المستودع.",
+          "deleted": "تم حذف المستودع.",
+          "loadError": "تعذّر تحميل المستودعات.",
+          "saveError": "تعذّر حفظ المستودع.",
+          "deleteError": "تعذّر حذف المستودع."
+        }
+      },
+      "inventoryStocks": {
+        "title": "مخزون المستودعات",
+        "description": "أدِر تعيينات المخزون ضمن مستودع محدد.",
+        "actions": {
+          "add": "إضافة مخزون إلى المستودع",
+          "create": "إضافة المخزون",
+          "editNamed": "تعديل مخزون المستودع {name}",
+          "deleteNamed": "إزالة مخزون المستودع {name}"
+        },
+        "filter": {
+          "inventory": "المستودع",
+          "selectInventory": "اختر مستودعًا"
+        },
+        "search": {
+          "label": "البحث في مخزون المستودع",
+          "placeholder": "ابحث بالرقم التسلسلي"
+        },
+        "resultsCount": "{count} تعيين مخزون في {inventory}",
+        "table": {
+          "product": "المنتج",
+          "notAvailable": "غير متوفر"
+        },
+        "empty": {
+          "selectTitle": "اختر مستودعًا",
+          "selectDescription": "اختر مستودعًا لعرض مخزونه وإدارته.",
+          "noMatchesTitle": "لا توجد سجلات مخزون مطابقة",
+          "noMatchesDescription": "جرّب رقمًا تسلسليًا أو حالة أخرى.",
+          "noRecordsTitle": "لا يوجد مخزون في هذا المستودع",
+          "noRecordsDescription": "أضف سجل مخزون إلى هذا المستودع للبدء."
+        },
+        "form": {
+          "addTitle": "إضافة مخزون إلى المستودع",
+          "editTitle": "تحديث مخزون المستودع",
+          "addDescription": "عيّن سجل مخزون موجودًا إلى المستودع المحدد.",
+          "editDescription": "حدّث حالة تعيين المخزون هذا.",
+          "stock": "عنصر متوفر في المخزون",
+          "selectStock": "اختر عنصرًا متوفرًا في المخزون",
+          "loadingStocks": "جارٍ تحميل العناصر المتوفرة…",
+          "noAvailableStocks": "لا توجد عناصر متوفرة لإضافتها.",
+          "selectStockRequired": "اختر عنصرًا متوفرًا في المخزون.",
+          "stockQuantity": "المتاح {quantity}",
+          "quantity": "كمية المستودع",
+          "validation": "أدخل كمية صحيحة تساوي صفرًا أو أكبر."
+        },
+        "delete": {
+          "title": "إزالة المخزون من المستودع؟",
+          "description": "سيؤدي ذلك إلى إزالة التعيين للرقم التسلسلي «{serial}»."
+        },
+        "feedback": {
+          "loading": "جارٍ تحميل مخزون المستودع…",
+          "created": "تمت إضافة المخزون إلى المستودع.",
+          "updated": "تم تحديث مخزون المستودع.",
+          "deleted": "تمت إزالة المخزون من المستودع.",
+          "loadError": "تعذّر تحميل مخزون المستودع.",
+          "inventoriesError": "تعذّر تحميل المستودعات.",
+          "availableStocksError": "تعذّر تحميل العناصر المتوفرة في المخزون.",
+          "saveError": "تعذّر حفظ مخزون المستودع.",
+          "deleteError": "تعذّرت إزالة مخزون المستودع."
+        }
+      }
+    },
     "actions": {
       "add": "إضافة مخزون",
       "view": "عرض",
