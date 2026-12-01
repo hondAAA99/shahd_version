@@ -90,7 +90,7 @@ export async function listStockHistory(
   params: { page: number; limit: number; productId?: string },
 ): Promise<StockHistoryPage> {
   const response = await apiClient.get<StockHistoryListApiResponse>(
-    "/stock/history",
+    "/inventory/history",
     {
       token,
       params: {
@@ -115,7 +115,7 @@ export async function getStockHistoryItem(
   id: string,
 ): Promise<StockHistoryItem> {
   const response = await apiClient.get<StockHistoryApiItem>(
-    `/stock/history/${id}`,
+    `/inventory/history/${id}`,
     { token },
   );
   return mapStockHistoryItem(response);
