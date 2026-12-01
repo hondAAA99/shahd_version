@@ -17,7 +17,8 @@
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
     "workspaceLabel": "Workspace",
-    "workspaceName": "Management"
+    "workspaceName": "Management",
+    "developmentAdminNotice": "Development admin mode: this is a frontend-only identity. Backend API requests still require authentication."
   },
   "profile": {
     "openMenu": "Open user menu",

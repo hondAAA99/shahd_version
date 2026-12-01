@@ -20,6 +20,7 @@ import {
   persistAuthUser,
 } from "../services/auth-api";
 import { AUTH_SESSION_REJECTED_EVENT } from "../services/auth-session-events";
+import { isDevelopmentAdminEntryEnabled } from "../services/development-admin-entry";
 import type {
   AuthSession,
   AuthUser,
@@ -34,6 +35,7 @@ type AuthContextValue = {
   user: AuthUser | null;
   token: string | null;
   isLoading: boolean;
+  isDevelopmentAdmin: boolean;
   login: (credentials: LoginCredentials) => Promise<AuthSession>;
   logout: () => Promise<void> | void;
 };
@@ -77,12 +79,29 @@ function readStoredSession(): StoredMockSession | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const isDevelopmentAdmin = isDevelopmentAdminEntryEnabled();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      if (isDevelopmentAdmin) {
+        clearAuthToken();
+        clearLegacySession();
+        const developmentAdmin: AuthUser = {
+          id: "development-admin",
+          name: "Development Admin",
+          email: "dev-admin@localhost",
+          role: "admin",
+        };
+        setSessionCookie(developmentAdmin.role);
+        setUser(developmentAdmin);
+        setToken(null);
+        setIsLoading(false);
+        return;
+      }
+
       const storedToken = getStoredAuthToken();
       const storedSession = readStoredSession();
       const tokenToRestore = storedToken ?? storedSession?.token ?? null;
@@ -116,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [isDevelopmentAdmin]);
 
   useEffect(() => {
     function handleRejectedSession() {
@@ -173,8 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   const value = useMemo(
-    () => ({ user, token, isLoading, login, logout }),
-    [user, token, isLoading, login, logout],
+    () => ({ user, token, isLoading, isDevelopmentAdmin, login, logout }),
+    [user, token, isLoading, isDevelopmentAdmin, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
