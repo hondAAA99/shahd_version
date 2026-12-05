@@ -5,13 +5,25 @@ export type Branch = {
 
 export type BranchSupply = {
   id?: string;
-  salesSum: number;
+  receiptsTotal: number;
   salesTotal: number;
   maintenanceSum: number;
   maintenanceTotal: number;
   branchId: string;
   timestamp: string;
 };
+
+export type BranchSupplyHistoryRecord = {
+  _id: string;
+  receiptsTotal: number;
+  salesTotal: number;
+  maintenanceSum: number;
+  maintenanceTotal: number;
+  branchId: Pick<Branch, "_id" | "name">;
+  timestamp: string;
+};
+
+export type BranchSupplyInput = Omit<BranchSupplyHistoryRecord, "_id">;
 
 export type BranchDetails = {
   branch: Branch;

@@ -29,10 +29,12 @@ import {
 import type { Branch } from '../types/branch'
 import {
   branchStockStatusValues,
+  type BranchStockTransfer,
   type BranchInventoryPage,
   type BranchInventoryRecord,
   type BranchStockStatus,
 } from '../types/branch-inventory'
+import { BranchStockTransferHistory } from './branch-stock-transfer-history'
 const pageSizes = [5, 10, 20] as const
 
 export function BranchInventoryManagement() {
@@ -45,6 +47,12 @@ export function BranchInventoryManagement() {
   const canManage = Boolean(isAdmin)
   const [branches, setBranches] = useState<Branch[]>([])
   const [selectedBranchId, setSelectedBranchId] = useState('')
+  const [section, setSection] = useState<'inventory' | 'transferHistory'>(
+    'inventory',
+  )
+  const [transferHistory, setTransferHistory] = useState<BranchStockTransfer[]>(
+    [],
+  )
   const [status, setStatus] = useState<BranchStockStatus | 'all'>('all')
   const [query, setQuery] = useState('')
   const [searchResult, setSearchResult] =
@@ -324,55 +332,73 @@ export function BranchInventoryManagement() {
     inventory.page * inventory.pageSize,
     inventory.totalItems,
   )
+  const sourceBranchId = isAdmin ? selectedBranchId : user?.branchId
+
+  if (section === 'transferHistory') {
+    return (
+      <div
+        id='branch-inventory-panel-transferHistory'
+        className='mx-auto w-full max-w-6xl space-y-6'
+      >
+        <header>
+          <h1 className='type-page-title'>{t('title')}</h1>
+          <p className='type-secondary mt-2'>{t('description')}</p>
+        </header>
+        <BranchInventorySections
+          section={section}
+          onChange={setSection}
+        />
+        <BranchSelector
+          isAdmin={isAdmin}
+          branches={branches}
+          selectedBranchId={selectedBranchId}
+          isLoading={isBranchesLoading}
+          loadFailed={branchesLoadFailed}
+          onChange={branchId => {
+            setSelectedBranchId(branchId)
+            setPage(1)
+          }}
+          onRetry={() => void loadBranchOptions()}
+        />
+        <BranchStockTransferHistory
+          token={token}
+          sourceBranchId={sourceBranchId}
+          branches={branches}
+          records={transferHistory}
+          canCreate={user?.role === 'admin' || user?.role === 'inventory-man'}
+          canManage={canManage}
+          onRecordsChange={setTransferHistory}
+        />
+      </div>
+    )
+  }
 
   return (
-    <div className='mx-auto w-full max-w-6xl space-y-6'>
+    <div
+      id='branch-inventory-panel-inventory'
+      className='mx-auto w-full max-w-6xl space-y-6'
+    >
       <header>
         <h1 className='type-page-title'>{t('title')}</h1>
         <p className='type-secondary mt-2'>{t('description')}</p>
       </header>
 
-      {isAdmin && (
-        <div className='flex flex-col items-start gap-2 sm:flex-row sm:items-center'>
-          <label className='flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 sm:w-fit sm:min-w-72'>
-            <span className='shrink-0 text-sm text-muted-foreground'>
-              {t('filter.branch')}
-            </span>
-            <select
-              value={selectedBranchId}
-              onChange={event => {
-                setSelectedBranchId(event.currentTarget.value)
-                setPage(1)
-              }}
-              aria-label={t('filter.branch')}
-              disabled={
-                isBranchesLoading || branchesLoadFailed || branches.length === 0
-              }
-              className='min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none'
-            >
-              <option value='' disabled>
-                {branches.length === 0
-                  ? t('filter.noBranchesAvailable')
-                  : t('filter.selectBranch')}
-              </option>
-              {branches.map(branch => (
-                <option key={branch._id} value={branch._id}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {branchesLoadFailed && (
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => void loadBranchOptions()}
-            >
-              {t('actions.retry')}
-            </Button>
-          )}
-        </div>
-      )}
+      <BranchInventorySections
+        section={section}
+        onChange={setSection}
+      />
+      <BranchSelector
+        isAdmin={isAdmin}
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        isLoading={isBranchesLoading}
+        loadFailed={branchesLoadFailed}
+        onChange={branchId => {
+          setSelectedBranchId(branchId)
+          setPage(1)
+        }}
+        onRetry={() => void loadBranchOptions()}
+      />
 
       {feedback && (
         <p role='status' className='text-sm text-success'>
@@ -772,6 +798,119 @@ export function BranchInventoryManagement() {
         <p role='status' className='text-sm text-muted-foreground'>
           {branchT('states.loading')}
         </p>
+      )}
+    </div>
+  )
+}
+
+function BranchInventorySections({
+  section,
+  onChange,
+}: {
+  section: 'inventory' | 'transferHistory'
+  onChange: (section: 'inventory' | 'transferHistory') => void
+}) {
+  const t = useTranslations('branchInventory')
+  const locale = useLocale() === 'ar' ? 'ar' : 'en'
+  const sections = ['inventory', 'transferHistory'] as const
+
+  return (
+    <nav
+      role='tablist'
+      aria-label={t('sections.label')}
+      className='flex gap-1 overflow-x-auto border-b border-border'
+    >
+      {sections.map((item, index) => (
+        <button
+          key={item}
+          type='button'
+          role='tab'
+          aria-selected={section === item}
+          aria-controls={`branch-inventory-panel-${item}`}
+          id={`branch-inventory-tab-${item}`}
+          onClick={() => onChange(item)}
+          onKeyDown={event => {
+            const isNextKey = event.key === (locale === 'ar' ? 'ArrowLeft' : 'ArrowRight')
+            const isPreviousKey = event.key === (locale === 'ar' ? 'ArrowRight' : 'ArrowLeft')
+            const nextIndex = isNextKey
+              ? (index + 1) % sections.length
+              : isPreviousKey
+                ? (index - 1 + sections.length) % sections.length
+                : event.key === 'Home'
+                  ? 0
+                  : event.key === 'End'
+                    ? sections.length - 1
+                    : null
+            if (nextIndex !== null) {
+              event.preventDefault()
+              onChange(sections[nextIndex])
+              event.currentTarget.parentElement
+                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
+                ?.focus()
+            }
+          }}
+          className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+            section === item
+              ? 'border-primary text-foreground'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          {t(`sections.${item}`)}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+function BranchSelector({
+  isAdmin,
+  branches,
+  selectedBranchId,
+  isLoading,
+  loadFailed,
+  onChange,
+  onRetry,
+}: {
+  isAdmin: boolean
+  branches: Branch[]
+  selectedBranchId: string
+  isLoading: boolean
+  loadFailed: boolean
+  onChange: (branchId: string) => void
+  onRetry: () => void
+}) {
+  const t = useTranslations('branchInventory')
+  if (!isAdmin) return null
+
+  return (
+    <div className='flex flex-col items-start gap-2 sm:flex-row sm:items-center'>
+      <label className='flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 sm:w-fit sm:min-w-72'>
+        <span className='shrink-0 text-sm text-muted-foreground'>
+          {t('filter.branch')}
+        </span>
+        <select
+          value={selectedBranchId}
+          onChange={event => onChange(event.currentTarget.value)}
+          aria-label={t('filter.branch')}
+          disabled={isLoading || loadFailed || branches.length === 0}
+          className='min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none'
+        >
+          <option value='' disabled>
+            {branches.length === 0
+              ? t('filter.noBranchesAvailable')
+              : t('filter.selectBranch')}
+          </option>
+          {branches.map(branch => (
+            <option key={branch._id} value={branch._id}>
+              {branch.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {loadFailed && (
+        <Button type='button' variant='outline' onClick={onRetry}>
+          {t('actions.retry')}
+        </Button>
       )}
     </div>
   )

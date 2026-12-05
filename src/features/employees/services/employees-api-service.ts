@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api-client";
+import { ApiClientError, apiClient } from "@/lib/api-client";
 import {
   toSwaggerCreateEmployeeDto,
   toSwaggerUpdateEmployeeDto,
@@ -15,6 +15,10 @@ import type {
   BranchSalesman,
   UpdateEmployeeInput,
 } from "../types/employee";
+import type {
+  EmployeeSessionHistoryRecord,
+  OwnEmployeeSession,
+} from "../types/employee-session";
 
 type EmployeeApiItem = {
   _id: string;
@@ -147,6 +151,91 @@ export async function regenerateEmployeePasswordOnApi(
 ): Promise<EmployeePasswordApiResponse> {
   return apiClient.put<EmployeePasswordApiResponse>(
     `/employees/${id}/password`,
+    undefined,
+    { token },
+  );
+}
+
+type SessionHistoryPage = {
+  meta: EmployeePage["meta"];
+  data: EmployeeSessionHistoryRecord[];
+};
+
+export async function listEmployeeSessionHistory(
+  token: string,
+): Promise<EmployeeSessionHistoryRecord[]> {
+  const firstPage = await apiClient.get<SessionHistoryPage>(
+    "/employees/status/history",
+    { token, cache: "no-store", params: { page: 1, limit: 100 } },
+  );
+  const records = [...firstPage.data];
+
+  for (let page = 2; page <= firstPage.meta.totalPages; page += 1) {
+    const response = await apiClient.get<SessionHistoryPage>(
+      "/employees/status/history",
+      { token, cache: "no-store", params: { page, limit: 100 } },
+    );
+    records.push(...response.data);
+  }
+
+  return records;
+}
+
+export async function updateEmployeeSessionHistory(
+  token: string,
+  id: string,
+  input: { start?: string; end?: string },
+): Promise<{ message: string }> {
+  return apiClient.patch<{ message: string }>(
+    `/employees/status/history/${encodeURIComponent(id)}`,
+    input,
+    { token },
+  );
+}
+
+export async function deleteEmployeeSessionHistory(
+  token: string,
+  id: string,
+): Promise<{ message: string }> {
+  return apiClient.del<{ message: string }>(
+    `/employees/status/history/${encodeURIComponent(id)}`,
+    { token },
+  );
+}
+
+export async function getOwnEmployeeSession(
+  token: string,
+): Promise<OwnEmployeeSession | null> {
+  try {
+    return await apiClient.get<OwnEmployeeSession>(
+      "/employees/status/history/user",
+      { token, cache: "no-store" },
+    );
+  } catch (error) {
+    if (error instanceof ApiClientError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function openOwnEmployeeSession(
+  token: string,
+  employeeId: string,
+): Promise<{ message: string }> {
+  return apiClient.post<{ message: string }>(
+    `/employees/${encodeURIComponent(employeeId)}/status/start`,
+    undefined,
+    { token },
+  );
+}
+
+export async function closeOwnEmployeeSession(
+  token: string,
+  employeeId: string,
+): Promise<{ message: string }> {
+  return apiClient.post<{ message: string }>(
+    `/employees/${encodeURIComponent(employeeId)}/status/end`,
     undefined,
     { token },
   );

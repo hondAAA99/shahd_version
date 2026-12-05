@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, RefreshCw } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,9 +15,11 @@ import {
   listBranchesFromApi,
   updateBranchOnApi,
 } from "../services/branches-api-service";
+import { createBranchSupplySnapshot } from "../services/branch-dashboard-api-service";
 import type { Branch, BranchSupply } from "../types/branch";
 import { BranchDetailsSheet } from "./branch-details-sheet";
 import { BranchFormSheet } from "./branch-form-sheet";
+import { BranchSuppliesHistory } from "./branch-supplies-history";
 import { BranchesTable } from "./branches-table";
 import { DeleteBranchSheet } from "./delete-branch-sheet";
 
@@ -25,10 +27,13 @@ type LoadState = "loading" | "ready" | "error";
 
 export function BranchesManagement() {
   const t = useTranslations("branchManagement");
+  const locale = useLocale();
   const router = useRouter();
   const { token, user, logout } = useAuth();
   const canManage = user?.role === "admin";
+  const [section, setSection] = useState<"branches" | "supplies">("branches");
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [supplyHistoryRefreshKey, setSupplyHistoryRefreshKey] = useState(0);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [retryCount, setRetryCount] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -41,6 +46,7 @@ export function BranchesManagement() {
   const [deletingBranch, setDeletingBranch] = useState<Branch | null>(null);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [isSupplying, setIsSupplying] = useState(false);
   const detailsRequestId = useRef(0);
 
   const handleApiError = useCallback(
@@ -201,6 +207,22 @@ export function BranchesManagement() {
     }
   }
 
+  async function handleSupply() {
+    if (!token || !viewingBranch || !canManage || isSupplying) return;
+    setIsSupplying(true);
+    setError("");
+    try {
+      await createBranchSupplySnapshot(token);
+      setSupplyHistoryRefreshKey((current) => current + 1);
+      await openDetails(viewingBranch);
+      setFeedback(t("feedback.supplied"));
+    } catch (caught) {
+      handleApiError(caught);
+    } finally {
+      setIsSupplying(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex items-end justify-between gap-6">
@@ -208,7 +230,7 @@ export function BranchesManagement() {
           <h1 className="type-page-title">{t("title")}</h1>
           <p className="type-secondary mt-2">{t("description")}</p>
         </div>
-        {canManage && (
+        {canManage && section === "branches" && (
           <Button type="button" onClick={openCreateForm}>
             <Plus aria-hidden="true" />
             {t("actions.add")}
@@ -228,7 +250,60 @@ export function BranchesManagement() {
         </p>
       )}
 
-      {loadState === "loading" ? (
+      <nav
+        role="tablist"
+        aria-label={t("sections.label")}
+        className="flex gap-1 overflow-x-auto border-b border-border"
+      >
+        {(["branches", "supplies"] as const).map((item, index) => (
+          <button
+            key={item}
+            id={`branches-tab-${item}`}
+            type="button"
+            role="tab"
+            aria-selected={section === item}
+            aria-controls={`branches-panel-${item}`}
+            onClick={() => {
+              setSection(item);
+            }}
+            onKeyDown={(event) => {
+              const nextKey = event.key === (locale === "ar" ? "ArrowLeft" : "ArrowRight");
+              const previousKey = event.key === (locale === "ar" ? "ArrowRight" : "ArrowLeft");
+              const nextIndex = nextKey
+                ? (index + 1) % 2
+                : previousKey
+                  ? (index - 1 + 2) % 2
+                  : event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? 1
+                      : null;
+              if (nextIndex !== null) {
+                event.preventDefault();
+                setSection(nextIndex === 0 ? "branches" : "supplies");
+                event.currentTarget.parentElement
+                  ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
+                  ?.focus();
+              }
+            }}
+            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+              section === item
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t(`sections.${item}`)}
+          </button>
+        ))}
+      </nav>
+
+      <div
+        id="branches-panel-branches"
+        role="tabpanel"
+        aria-labelledby="branches-tab-branches"
+        hidden={section !== "branches"}
+      >
+      {section === "branches" && loadState === "loading" ? (
         <Card
           aria-label={t("states.loading")}
           className="min-h-64 items-center justify-center"
@@ -237,7 +312,7 @@ export function BranchesManagement() {
             {t("states.loading")}
           </p>
         </Card>
-      ) : loadState === "error" ? (
+      ) : section === "branches" && loadState === "error" ? (
         <Card className="min-h-64 items-center justify-center text-center">
           <p role="alert" className="text-sm text-destructive">
             {error || t("states.loadError")}
@@ -254,7 +329,7 @@ export function BranchesManagement() {
             {t("actions.retry")}
           </Button>
         </Card>
-      ) : (
+      ) : section === "branches" ? (
         <BranchesTable
           branches={branches}
           canManage={canManage}
@@ -267,7 +342,23 @@ export function BranchesManagement() {
             setError("");
           }}
         />
-      )}
+      ) : null}
+      </div>
+      <div
+        id="branches-panel-supplies"
+        role="tabpanel"
+        aria-labelledby="branches-tab-supplies"
+        hidden={section !== "supplies"}
+      >
+        {section === "supplies" && (
+          <BranchSuppliesHistory
+            branches={branches}
+            canManage={canManage}
+            token={token}
+            refreshKey={supplyHistoryRefreshKey}
+          />
+        )}
+      </div>
 
       {canManage && (
         <BranchFormSheet
@@ -284,6 +375,7 @@ export function BranchesManagement() {
         loadState={detailsLoadState}
         error={detailsError}
         canManage={canManage}
+        isSupplying={isSupplying}
         onOpenChange={(open) => {
           if (!open) {
             detailsRequestId.current += 1;
@@ -301,6 +393,7 @@ export function BranchesManagement() {
           setViewingSupply(null);
           setDeletingBranch(branch);
         }}
+        onSupply={() => void handleSupply()}
       />
       {canManage && (
         <DeleteBranchSheet

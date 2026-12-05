@@ -20,7 +20,7 @@ const routePermissions: Record<string, readonly AuthRole[]> = {
   "/supplier-transactions": ["admin", "inventory-man"],
   "/branches": ["admin"],
   "/branch-inventory": ["admin", "cashier"],
-  "/employees": ["admin"],
+  "/employees": allRoles,
   "/sales": ["admin"],
   "/sales/dashboard": ["admin"],
   "/clients": ["admin"],

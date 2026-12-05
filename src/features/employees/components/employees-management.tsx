@@ -2,9 +2,18 @@
 
 import { Plus, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
 import type { Branch } from "@/features/branches/types/branch";
 import { useAuth } from "@/features/auth/providers/auth-provider";
@@ -12,11 +21,14 @@ import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
 import {
   createEmployeeOnApi,
+  deleteEmployeeSessionHistory,
   deleteEmployeeFromApi,
   getEmployeeFromApi,
   listEmployeesFromApi,
+  listEmployeeSessionHistory,
   regenerateEmployeePasswordOnApi,
   setEmployeeActiveOnApi,
+  updateEmployeeSessionHistory,
   updateEmployeeOnApi,
 } from "../services/employees-api-service";
 import type {
@@ -27,16 +39,41 @@ import type {
   EmployeePage,
   UpdateEmployeeInput,
 } from "../types/employee";
+import type {
+  EmployeeSessionHistoryRecord,
+  EmployeeSessionRecord,
+} from "../types/employee-session";
 import { DeleteEmployeeSheet } from "./delete-employee-sheet";
 import { EmployeeCredentialsSheet } from "./employee-credentials-sheet";
 import { EmployeeDetailsSheet } from "./employee-details-sheet";
 import { EmployeeFormSheet } from "./employee-form-sheet";
+import {
+  EmployeeOwnSessionPanel,
+  EmployeeSessionHistoryList,
+  EmployeeSessionsList,
+} from "./employee-session-sections";
 import { EmployeesTable } from "./employees-table";
 import { RegeneratePasswordSheet } from "./regenerate-password-sheet";
 
 const initialLimit = 5;
 
 type LoadState = "loading" | "ready" | "error";
+type EmployeeManagementSection =
+  | "employees"
+  | "sessions"
+  | "sessionHistory"
+  | "ownSession";
+
+const emptySessions: EmployeeSessionRecord[] = [];
+const emptySessionHistory: EmployeeSessionHistoryRecord[] = [];
+
+function toLocalDateTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function emptyPage(limit: number): EmployeePage {
   return {
@@ -48,8 +85,10 @@ function emptyPage(limit: number): EmployeePage {
 export function EmployeesManagement() {
   const t = useTranslations("employees");
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user, isLoading: authLoading, logout } = useAuth();
   const isAdmin = user?.role === "admin";
+  const [section, setSection] =
+    useState<EmployeeManagementSection>("employees");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchesLoading, setBranchesLoading] = useState(true);
   const [branchesError, setBranchesError] = useState("");
@@ -76,12 +115,27 @@ export function EmployeesManagement() {
     null,
   );
   const [feedback, setFeedback] = useState("");
+  const [sessionHistoryFeedback, setSessionHistoryFeedback] = useState("");
+  const [sessionHistory, setSessionHistory] =
+    useState<EmployeeSessionHistoryRecord[]>(emptySessionHistory);
+  const [sessionHistoryState, setSessionHistoryState] =
+    useState<LoadState>("loading");
+  const [sessionHistoryError, setSessionHistoryError] = useState("");
+  const [sessionHistoryRetry, setSessionHistoryRetry] = useState(0);
+  const [editingSession, setEditingSession] =
+    useState<EmployeeSessionHistoryRecord | null>(null);
+  const [deletingSession, setDeletingSession] =
+    useState<EmployeeSessionHistoryRecord | null>(null);
+  const [sessionStart, setSessionStart] = useState("");
+  const [sessionEnd, setSessionEnd] = useState("");
+  const [isSessionSubmitting, setIsSessionSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const listRequestId = useRef(0);
+  const activeSection = isAdmin ? section : "ownSession";
 
   const handleApiError = useCallback(
     (caught: unknown, fallback: string, preserveSession = false) => {
@@ -99,7 +153,7 @@ export function EmployeesManagement() {
   const loadEmployees = useCallback(
     async (nextFilters: EmployeeListFilters) => {
       const requestId = ++listRequestId.current;
-      if (!token || !isAdmin) {
+      if (authLoading || !token || !isAdmin) {
         setLoadState("error");
         setError(t("states.unauthorized"));
         return;
@@ -125,12 +179,12 @@ export function EmployeesManagement() {
         }
       }
     },
-    [handleApiError, isAdmin, t, token],
+    [authLoading, handleApiError, isAdmin, t, token],
   );
 
   useEffect(() => {
     let active = true;
-    if (!token || !isAdmin) return;
+    if (authLoading || !token || !isAdmin) return;
 
     void listBranchesFromApi(token)
       .then((items) => {
@@ -152,12 +206,115 @@ export function EmployeesManagement() {
     return () => {
       active = false;
     };
-  }, [branchRetryCount, handleApiError, isAdmin, t, token]);
+  }, [authLoading, branchRetryCount, handleApiError, isAdmin, t, token]);
 
   useEffect(() => {
+    if (activeSection !== "employees" || authLoading || !isAdmin) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadEmployees(filters);
-  }, [filters, loadEmployees, retryCount]);
+  }, [activeSection, authLoading, filters, isAdmin, loadEmployees, retryCount]);
+
+  useEffect(() => {
+    if (
+      activeSection !== "sessionHistory" ||
+      authLoading ||
+      !token ||
+      !isAdmin
+    ) {
+      return;
+    }
+
+    let active = true;
+    const sessionToken = token;
+    async function loadHistory() {
+      setSessionHistoryState("loading");
+      setSessionHistoryError("");
+      try {
+        const records = await listEmployeeSessionHistory(sessionToken);
+        if (!active) return;
+        setSessionHistory(records);
+        setSessionHistoryState("ready");
+      } catch (caught) {
+        if (!active) return;
+        setSessionHistoryState("error");
+        setSessionHistoryError(t("sessionHistory.loadError"));
+        handleApiError(caught, t("sessionHistory.loadError"));
+      }
+    }
+    void loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [
+    activeSection,
+    authLoading,
+    handleApiError,
+    isAdmin,
+    sessionHistoryRetry,
+    t,
+    token,
+  ]);
+
+  function openSessionEditor(record: EmployeeSessionHistoryRecord) {
+    setSessionHistoryFeedback("");
+    setSessionHistoryError("");
+    setSessionStart(toLocalDateTime(record.start));
+    setSessionEnd(toLocalDateTime(record.end));
+    setEditingSession(record);
+  }
+
+  async function saveSessionHistory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingSession || !token || !isAdmin || isSessionSubmitting) return;
+    if (!sessionStart && !sessionEnd) {
+      setSessionHistoryError(t("sessionHistory.validation.required"));
+      return;
+    }
+
+    const startDate = sessionStart ? new Date(sessionStart) : null;
+    const endDate = sessionEnd ? new Date(sessionEnd) : null;
+    if (
+      (startDate && !Number.isFinite(startDate.getTime())) ||
+      (endDate && !Number.isFinite(endDate.getTime()))
+    ) {
+      setSessionHistoryError(t("sessionHistory.validation.invalid"));
+      return;
+    }
+
+    setIsSessionSubmitting(true);
+    setSessionHistoryError("");
+    try {
+      await updateEmployeeSessionHistory(token, editingSession._id, {
+        ...(startDate ? { start: startDate.toISOString() } : {}),
+        ...(endDate ? { end: endDate.toISOString() } : {}),
+      });
+      setEditingSession(null);
+      setSessionHistoryFeedback(t("sessionHistory.updated"));
+      setSessionHistoryRetry((count) => count + 1);
+    } catch (caught) {
+      setSessionHistoryError(t("sessionHistory.updateError"));
+      handleApiError(caught, t("sessionHistory.updateError"));
+    } finally {
+      setIsSessionSubmitting(false);
+    }
+  }
+
+  async function confirmDeleteSessionHistory() {
+    if (!deletingSession || !token || !isAdmin || isSessionSubmitting) return;
+    setIsSessionSubmitting(true);
+    setSessionHistoryError("");
+    try {
+      await deleteEmployeeSessionHistory(token, deletingSession._id);
+      setDeletingSession(null);
+      setSessionHistoryFeedback(t("sessionHistory.deleted"));
+      setSessionHistoryRetry((count) => count + 1);
+    } catch (caught) {
+      setSessionHistoryError(t("sessionHistory.deleteError"));
+      handleApiError(caught, t("sessionHistory.deleteError"));
+    } finally {
+      setIsSessionSubmitting(false);
+    }
+  }
 
   function reload(nextFilters = filters) {
     setFilters(nextFilters);
@@ -328,16 +485,6 @@ export function EmployeesManagement() {
     clearFeedback();
   }
 
-  if (!isAdmin) {
-    return (
-      <Card className="mx-auto max-w-6xl p-6">
-        <p role="alert" className="text-sm text-destructive">
-          {t("states.unauthorized")}
-        </p>
-      </Card>
-    );
-  }
-
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex items-end justify-between gap-6">
@@ -345,12 +492,54 @@ export function EmployeesManagement() {
           <h1 className="type-page-title">{t("title")}</h1>
           <p className="type-secondary mt-2">{t("description")}</p>
         </div>
-        <Button type="button" onClick={openCreateForm}>
-          <Plus aria-hidden="true" />
-          {t("actions.add")}
-        </Button>
+        {isAdmin && activeSection === "employees" && (
+          <Button type="button" onClick={openCreateForm}>
+            <Plus aria-hidden="true" />
+            {t("actions.add")}
+          </Button>
+        )}
       </header>
 
+      <div
+        role="tablist"
+        aria-label={t("sections.label")}
+        className="flex gap-1 overflow-x-auto border-b border-border"
+      >
+        {(isAdmin
+          ? ([
+              "employees",
+              "sessions",
+              "sessionHistory",
+              "ownSession",
+            ] as const)
+          : (["ownSession"] as const)
+        ).map((item) => (
+          <button
+            key={item}
+            id={`employees-tab-${item}`}
+            type="button"
+            role="tab"
+            aria-selected={activeSection === item}
+            aria-controls={`employees-panel-${item}`}
+            onClick={() => setSection(item)}
+            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+              activeSection === item
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t(`sections.${item}`)}
+          </button>
+        ))}
+      </div>
+
+      {isAdmin && activeSection === "employees" && (
+        <section
+          id="employees-panel-employees"
+          role="tabpanel"
+          aria-labelledby="employees-tab-employees"
+          className="space-y-6"
+        >
       {feedback && (
         <p role="status" className="text-sm text-success">
           {feedback}
@@ -483,6 +672,188 @@ export function EmployeesManagement() {
           if (!open) setCredentials(null);
         }}
       />
+        </section>
+      )}
+
+      {isAdmin && activeSection === "sessions" && (
+        <section
+          id="employees-panel-sessions"
+          role="tabpanel"
+          aria-labelledby="employees-tab-sessions"
+          className="space-y-4"
+        >
+          <header>
+            <h2 className="type-section-title">{t("sessions.title")}</h2>
+            <p className="type-secondary mt-2">{t("sessions.description")}</p>
+          </header>
+          <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+            {t("sessions.routeUnavailable")}
+          </p>
+          <EmployeeSessionsList sessions={emptySessions} />
+        </section>
+      )}
+
+      {isAdmin && activeSection === "sessionHistory" && (
+        <section
+          id="employees-panel-sessionHistory"
+          role="tabpanel"
+          aria-labelledby="employees-tab-sessionHistory"
+          className="space-y-4"
+        >
+          <header>
+            <h2 className="type-section-title">{t("sessionHistory.title")}</h2>
+            <p className="type-secondary mt-2">
+              {t("sessionHistory.description")}
+            </p>
+          </header>
+            {sessionHistoryFeedback && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {sessionHistoryFeedback}
+              </p>
+            )}
+            {sessionHistoryError && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="alert" className="text-sm text-destructive">
+                  {sessionHistoryError}
+                </p>
+                {sessionHistoryState === "error" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSessionHistoryRetry((count) => count + 1)}
+                  >
+                    {t("actions.retry")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {sessionHistoryState === "loading" ? (
+              <Card className="min-h-40 items-center justify-center">
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t("states.loading")}
+                </p>
+              </Card>
+            ) : sessionHistoryState === "error" ? null : (
+              <EmployeeSessionHistoryList
+                history={sessionHistory}
+                onEdit={openSessionEditor}
+                onDelete={setDeletingSession}
+              />
+            )}
+            <Sheet
+              open={editingSession !== null}
+              onOpenChange={(open) => {
+                if (!open && !isSessionSubmitting) setEditingSession(null);
+              }}
+            >
+              <SheetContent side="right" className="w-full sm:max-w-md">
+                <form onSubmit={saveSessionHistory} className="flex min-h-full flex-col">
+                  <SheetHeader className="border-b border-border p-6">
+                    <SheetTitle>{t("sessionHistory.editTitle")}</SheetTitle>
+                    <SheetDescription>
+                      {t("sessionHistory.editDescription", {
+                        name: editingSession?.employeeName.name ?? "",
+                      })}
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="space-y-5 p-6">
+                    <label className="block space-y-2 text-sm font-medium">
+                      <span>{t("sessionHistory.table.start")}</span>
+                      <Input
+                        type="datetime-local"
+                        value={sessionStart}
+                        onChange={(event) => setSessionStart(event.currentTarget.value)}
+                      />
+                    </label>
+                    <label className="block space-y-2 text-sm font-medium">
+                      <span>{t("sessionHistory.table.end")}</span>
+                      <Input
+                        type="datetime-local"
+                        value={sessionEnd}
+                        onChange={(event) => setSessionEnd(event.currentTarget.value)}
+                      />
+                    </label>
+                    {sessionHistoryError && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {sessionHistoryError}
+                      </p>
+                    )}
+                  </div>
+                  <SheetFooter className="mt-auto flex-row justify-end border-t border-border p-6">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isSessionSubmitting}
+                      onClick={() => setEditingSession(null)}
+                    >
+                      {t("actions.cancel")}
+                    </Button>
+                    <Button type="submit" disabled={isSessionSubmitting}>
+                      {isSessionSubmitting ? t("actions.saving") : t("actions.save")}
+                    </Button>
+                  </SheetFooter>
+                </form>
+              </SheetContent>
+            </Sheet>
+            <Sheet
+              open={deletingSession !== null}
+              onOpenChange={(open) => {
+                if (!open && !isSessionSubmitting) setDeletingSession(null);
+              }}
+            >
+              <SheetContent side="right" className="w-full sm:max-w-md">
+                <SheetHeader className="border-b border-border p-6">
+                  <SheetTitle>{t("sessionHistory.deleteTitle")}</SheetTitle>
+                  <SheetDescription>
+                    {t("sessionHistory.deleteDescription", {
+                      name: deletingSession?.employeeName.name ?? "",
+                    })}
+                  </SheetDescription>
+                </SheetHeader>
+                {sessionHistoryError && (
+                  <p role="alert" className="px-6 pt-5 text-sm text-destructive">
+                    {sessionHistoryError}
+                  </p>
+                )}
+                <SheetFooter className="mt-6 flex-row justify-end p-6">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSessionSubmitting}
+                    onClick={() => setDeletingSession(null)}
+                  >
+                    {t("actions.cancel")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={isSessionSubmitting}
+                    onClick={() => void confirmDeleteSessionHistory()}
+                  >
+                    {isSessionSubmitting ? t("actions.deleting") : t("actions.delete")}
+                  </Button>
+                </SheetFooter>
+              </SheetContent>
+            </Sheet>
+        </section>
+      )}
+
+      {activeSection === "ownSession" && (
+        <section
+          id="employees-panel-ownSession"
+          role="tabpanel"
+          aria-labelledby="employees-tab-ownSession"
+          className="space-y-4"
+        >
+          <header>
+            <h2 className="type-section-title">{t("ownSession.title")}</h2>
+            <p className="type-secondary mt-2">
+              {t("ownSession.description")}
+            </p>
+          </header>
+          <EmployeeOwnSessionPanel />
+        </section>
+      )}
     </div>
   );
 }

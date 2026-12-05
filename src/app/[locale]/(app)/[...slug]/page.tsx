@@ -26,6 +26,7 @@ export function generateStaticParams() {
         item.href !== "/supplier-transactions" &&
         item.href !== "/employees" &&
         item.href !== "/sales" &&
+        item.href !== "/clients" &&
         item.href !== "/wallets" &&
         item.href !== "/expenses" &&
         item.href !== "/cashier/dashboard",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Pencil, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatNumber } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
@@ -21,10 +21,12 @@ type BranchDetailsSheetProps = {
   loadState: "loading" | "ready" | "error";
   error: string;
   canManage: boolean;
+  isSupplying: boolean;
   onOpenChange: (open: boolean) => void;
   onRetry: () => void;
   onEdit: (branch: Branch) => void;
   onDelete: (branch: Branch) => void;
+  onSupply: () => void;
 };
 
 export function BranchDetailsSheet({
@@ -33,10 +35,12 @@ export function BranchDetailsSheet({
   loadState,
   error,
   canManage,
+  isSupplying,
   onOpenChange,
   onRetry,
   onEdit,
   onDelete,
+  onSupply,
 }: BranchDetailsSheetProps) {
   const t = useTranslations("branchManagement");
   const locale = useLocale();
@@ -129,10 +133,10 @@ export function BranchDetailsSheet({
                       <dl className="space-y-3">
                         <div className="space-y-1">
                           <dt className="text-sm text-muted-foreground">
-                            {t("details.supply.salesSum")}
+                            {t("details.supply.receiptsTotal")}
                           </dt>
                           <dd dir="ltr" className="text-sm font-medium">
-                            {formatNumber(supply.salesSum, locale as Locale)}
+                            {formatNumber(supply.receiptsTotal, locale as Locale)}
                           </dd>
                         </div>
                         <div className="space-y-1">
@@ -206,6 +210,15 @@ export function BranchDetailsSheet({
                 <Button type="button" onClick={() => onEdit(branch)}>
                   <Pencil aria-hidden="true" />
                   {t("actions.edit")}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={isSupplying}
+                  className="bg-emerald-600 text-white hover:bg-emerald-700"
+                  onClick={onSupply}
+                >
+                  <Plus aria-hidden="true" />
+                  {isSupplying ? t("actions.supplying") : t("actions.supply")}
                 </Button>
               </SheetFooter>
             )}
