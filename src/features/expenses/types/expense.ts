@@ -23,3 +23,21 @@ export type ExpenseListParams = {
   limit: number;
   timestamp?: string;
 };
+
+export type DeferredExpenseStatus = "pending" | "paid";
+
+export type DeferredExpense = {
+  _id: string;
+  deferredDate: string;
+  price: number;
+  name: string;
+  comments?: string;
+  status?: DeferredExpenseStatus;
+};
+
+export type DeferredExpenseInput = Pick<
+  DeferredExpense,
+  "deferredDate" | "price" | "name"
+> & {
+  comments?: string;
+};

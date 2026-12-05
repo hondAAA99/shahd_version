@@ -63,7 +63,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
   const t = useTranslations("cashierDashboard");
   const sales = useTranslations("saleWorkflow");
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user, isLoading: authLoading, logout } = useAuth();
   const [dateKey, setDateKey] = useState("2026-11-14");
   const [dateLabel, setDateLabel] = useState<string | null>(null);
   const [data, setData] = useState<CashierDashboardData | null>(null);
@@ -138,6 +138,8 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
       setSupply(null);
       setBranchLoadError("");
 
+      if (authLoading) return;
+
       if (!token || user?.role !== "cashier" || !user.branchId) {
         setBranchLoadState("error");
         setBranchLoadError(t("branchCard.unassigned"));
@@ -165,7 +167,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
     return () => {
       active = false;
     };
-  }, [branchRetryCount, logout, router, t, token, user]);
+  }, [authLoading, branchRetryCount, logout, router, t, token, user]);
 
   useEffect(() => {
     let active = true;
@@ -174,6 +176,8 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
       if (!active) return;
       setReceiptLoadState("loading");
       setReceiptLoadError("");
+
+      if (authLoading) return;
 
       if (!token || user?.role !== "cashier") {
         setReceiptPage(null);
@@ -209,6 +213,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
       active = false;
     };
   }, [
+    authLoading,
     logout,
     receiptPageNumber,
     receiptRetryCount,
@@ -423,10 +428,10 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
                 <dl className="mt-3 grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <dt className="text-xs text-muted-foreground">
-                      {t("branchCard.salesSum")}
+                      {t("branchCard.receiptsTotal")}
                     </dt>
                     <dd dir="ltr" className="text-sm font-medium">
-                      {formatNumber(supply.salesSum, locale)}
+                      {formatNumber(supply.receiptsTotal, locale)}
                     </dd>
                   </div>
                   <div className="space-y-1">

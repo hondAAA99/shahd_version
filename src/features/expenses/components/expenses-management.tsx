@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/providers/auth-provider'
 import {
@@ -12,8 +12,13 @@ import {
   listExpenses,
   updateExpense,
 } from '../services/expenses-service'
-import type { Expense, ExpenseInput, ExpensePage } from '../types/expense'
+import type {
+  Expense,
+  ExpenseInput,
+  ExpensePage,
+} from '../types/expense'
 import { DeleteExpenseSheet } from './delete-expense-sheet'
+import { DeferredExpensesSection } from './deferred-expenses-section'
 import { ExpenseDetailsSheet } from './expense-details-sheet'
 import { ExpenseFormSheet } from './expense-form-sheet'
 import { ExpensesTable } from './expenses-table'
@@ -25,8 +30,10 @@ const EMPTY_PAGE: ExpensePage = {
 
 export function ExpensesManagement() {
   const t = useTranslations('expenses')
+  const locale = useLocale()
   const { user, token } = useAuth()
   const canManage = user?.role === 'admin'
+  const [section, setSection] = useState<'expenses' | 'deferred'>('expenses')
   const [expenses, setExpenses] = useState(EMPTY_PAGE)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
@@ -183,6 +190,57 @@ export function ExpensesManagement() {
         </div>
       </header>
 
+      <nav
+        role='tablist'
+        aria-label={t('sections.label')}
+        className='flex gap-1 overflow-x-auto border-b border-border'
+      >
+        {(['expenses', 'deferred'] as const).map((item, index) => (
+          <button
+            key={item}
+            id={`expenses-tab-${item}`}
+            type='button'
+            role='tab'
+            aria-selected={section === item}
+            aria-controls={`expenses-panel-${item}`}
+            onClick={() => setSection(item)}
+            onKeyDown={(event) => {
+              const nextKey = event.key === (locale === 'ar' ? 'ArrowLeft' : 'ArrowRight')
+              const previousKey = event.key === (locale === 'ar' ? 'ArrowRight' : 'ArrowLeft')
+              const nextIndex = nextKey
+                ? (index + 1) % 2
+                : previousKey
+                  ? (index + 1) % 2
+                  : event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? 1
+                      : null
+              if (nextIndex !== null) {
+                event.preventDefault()
+                setSection(nextIndex === 0 ? 'expenses' : 'deferred')
+                event.currentTarget.parentElement
+                  ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
+                  ?.focus()
+              }
+            }}
+            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+              section === item
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t(`sections.${item}`)}
+          </button>
+        ))}
+      </nav>
+
+      <div
+        id='expenses-panel-expenses'
+        role='tabpanel'
+        aria-labelledby='expenses-tab-expenses'
+        hidden={section !== 'expenses'}
+      >
       {feedback &&
         !(formOpen && feedback.kind === 'error') &&
         !deletingExpense && (
@@ -237,6 +295,18 @@ export function ExpensesManagement() {
         onEdit={expense => void openEdit(expense)}
         onDelete={openDelete}
       />
+      </div>
+
+      <div
+        id='expenses-panel-deferred'
+        role='tabpanel'
+        aria-labelledby='expenses-tab-deferred'
+        hidden={section !== 'deferred'}
+      >
+        <DeferredExpensesSection
+          canManage={canManage}
+        />
+      </div>
 
       <ExpenseFormSheet
         key={`${formOpen}-${editingExpense?._id ?? 'new'}`}

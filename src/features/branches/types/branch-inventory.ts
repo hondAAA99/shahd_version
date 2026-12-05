@@ -30,3 +30,18 @@ export type BranchInventoryPage = {
   totalItems: number
   totalPages: number
 }
+
+export type BranchStockTransferTargetType = 'branch' | 'inventory'
+
+export type BranchStockTransfer = {
+  _id: string
+  source: { name: string }
+  target: { name: string }
+  targetType: BranchStockTransferTargetType
+  stockId: {
+    _id: string
+    productName?: string
+    serialNumber?: string
+  }
+  quantity: number
+}

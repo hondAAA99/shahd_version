@@ -129,7 +129,7 @@
       },
       "employees": {
         "label": "Employees",
-        "description": "Manage employee roles, branch assignments, and account access."
+        "description": "Manage employee accounts and review your own session."
       },
       "salesDashboard": {
         "label": "Sales dashboard",
@@ -141,7 +141,7 @@
       },
       "clients": {
         "label": "Clients",
-        "description": "Client management will be implemented in a future step."
+        "description": "Manage clients and review deferred balances."
       },
       "wallets": {
         "label": "Wallets",
@@ -155,6 +155,98 @@
         "label": "Maintenance management",
         "description": "Maintenance tools will be implemented in a future step."
       }
+    }
+  },
+  "clientsDashboard": {
+    "title": "Client management",
+    "description": "Review clients and their deferred balances.",
+    "tabs": {
+      "label": "Client management sections",
+      "clients": "Clients",
+      "deferred": "Deferred clients"
+    },
+    "filters": {
+      "branch": "Branch",
+      "allBranches": "All branches"
+    },
+    "table": {
+      "name": "Name",
+      "phoneNumber": "Phone number",
+      "actions": "Actions"
+    },
+    "clientEdit": {
+      "title": "Update client",
+      "description": "Update the details for {name}."
+    },
+    "clientDelete": {
+      "title": "Delete client",
+      "description": "Delete {name} from the client list?"
+    },
+    "deferred": {
+      "localOnlyNotice": "Deferred-client records are read-only because the backend does not currently provide update or delete endpoints.",
+      "mutationsUnavailable": "The backend does not provide update or delete operations for deferred-client records yet.",
+      "empty": "No deferred-client records are available.",
+      "table": {
+        "client": "Client",
+        "phoneNumber": "Phone number",
+        "amount": "Deferred amount",
+        "actions": "Actions"
+      },
+      "edit": {
+        "title": "Update deferred client",
+        "description": "Update the deferred amount for {name}."
+      },
+      "details": {
+        "title": "Deferred client details",
+        "description": "Review the client's deferred balance."
+      },
+      "delete": {
+        "title": "Delete deferred client",
+        "description": "Delete the deferred-client record for {name}?"
+      }
+    },
+    "resultsCount": "{count, plural, one {# client} other {# clients}}",
+    "states": {
+      "loading": "Loading clients…",
+      "loadError": "Clients could not be loaded. Try again.",
+      "updateError": "The client could not be updated.",
+      "deleteError": "The client could not be deleted.",
+      "unauthorized": "You are not authorized to view clients.",
+      "branchesError": "Branches could not be loaded.",
+      "noClients": "No clients found."
+    },
+    "pagination": {
+      "range": "Showing {start}–{end} of {total}",
+      "rows": "Rows",
+      "pageSize": "Rows per page",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page} of {pages}"
+    },
+    "actions": {
+      "retry": "Retry",
+      "view": "View details",
+      "viewNamed": "View details for {name}",
+      "update": "Update",
+      "updateNamed": "Update deferred record for {name}",
+      "delete": "Delete",
+      "deleteNamed": "Delete deferred record for {name}",
+      "updateClientNamed": "Update client {name}",
+      "deleteClientNamed": "Delete client {name}",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "deleting": "Deleting…"
+    },
+    "validation": {
+      "amount": "Enter a valid amount that is zero or greater.",
+      "clientRequired": "Enter both a client name and phone number."
+    },
+    "feedback": {
+      "updated": "Deferred-client record updated.",
+      "deleted": "Deferred-client record deleted.",
+      "clientUpdated": "Client updated.",
+      "clientDeleted": "Client deleted."
     }
   },
   "dashboard": {
@@ -342,7 +434,7 @@
       "completed": "Completed sales",
       "completedCount": "{count, plural, one {{count, number, western} sale} other {{count, number, western} sales}}",
       "salesSection": "Branch supply",
-      "salesSum": "Sales sum",
+      "receiptsTotal": "Receipts total",
       "salesTotal": "Sales total",
       "maintenanceSum": "Maintenance sum",
       "maintenanceTotal": "Maintenance total",
@@ -577,6 +669,11 @@
   "expenses": {
     "title": "Expense Management",
     "description": "Review and manage business-wide expenses. This view currently uses sample data.",
+    "sections": {
+      "label": "Expense management sections",
+      "expenses": "Expenses",
+      "deferred": "Deferred expenses"
+    },
     "actions": {
       "add": "Add expense",
       "view": "View",
@@ -654,6 +751,88 @@
       "loadOneError": "This expense could not be loaded. It may have been removed.",
       "saveError": "The expense could not be saved. Try again.",
       "deleteError": "The expense could not be deleted. Try again."
+    },
+    "deferred": {
+      "title": "Deferred Expenses",
+      "description": "Track upcoming expenses and mark them paid when settled.",
+      "localOnlyNotice": "UI preview only: deferred expense changes are held in this page and are not saved to the server.",
+      "actions": {
+        "add": "Add deferred expense",
+        "create": "Create deferred expense",
+        "saveChanges": "Save changes",
+        "cancel": "Cancel",
+        "close": "Close",
+        "view": "View details",
+        "edit": "Update",
+        "delete": "Delete",
+        "pay": "Pay",
+        "clearFilters": "Clear filters",
+        "viewNamed": "View deferred expense {name}",
+        "editNamed": "Update deferred expense {name}",
+        "deleteNamed": "Delete deferred expense {name}",
+        "payNamed": "Mark deferred expense {name} as paid"
+      },
+      "table": {
+        "deferredDate": "Deferred date",
+        "price": "Price",
+        "name": "Name",
+        "comments": "Comments",
+        "status": "Status"
+      },
+      "filter": {
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "dateFrom": "Date from",
+        "dateTo": "Date to"
+      },
+      "status": {
+        "pending": "Pending",
+        "paid": "Paid"
+      },
+      "resultsCount": "{count, plural, one {{count, number, western} deferred expense} other {{count, number, western} deferred expenses}}",
+      "empty": {
+        "title": "No deferred expenses yet",
+        "description": "Add a deferred expense to keep track of upcoming payments.",
+        "noMatchesTitle": "No deferred expenses match these filters",
+        "noMatchesDescription": "Adjust or clear the selected status and date filters."
+      },
+      "form": {
+        "addTitle": "Add deferred expense",
+        "editTitle": "Update deferred expense",
+        "description": "Enter the due date and deferred expense details.",
+        "deferredDate": "Deferred date",
+        "price": "Price",
+        "pricePlaceholder": "0.00",
+        "name": "Name",
+        "namePlaceholder": "e.g. Annual insurance",
+        "comments": "Comments",
+        "commentsPlaceholder": "Optional notes",
+        "validation": {
+          "dateRequired": "Choose a valid deferred date.",
+          "priceInvalid": "Enter a price greater than zero.",
+          "nameRequired": "Enter a name."
+        }
+      },
+      "details": {
+        "description": "Deferred expense details",
+        "notAvailable": "Not available"
+      },
+      "delete": {
+        "title": "Delete deferred expense?",
+        "description": "This will permanently remove “{name}” from this page."
+      },
+      "feedback": {
+        "loading": "Loading deferred expenses…",
+        "loadError": "Deferred expenses could not be loaded.",
+        "unauthorized": "Your session has expired or you are not authorized.",
+        "saveError": "The deferred expense could not be saved.",
+        "deleteError": "The deferred expense could not be deleted.",
+        "payError": "The deferred expense could not be paid.",
+        "created": "Deferred expense created.",
+        "updated": "Deferred expense updated.",
+        "deleted": "Deferred expense deleted.",
+        "paid": "Deferred expense paid."
+      }
     }
   },
   "wallets": {
@@ -1553,13 +1732,119 @@
       "updated": "Branch inventory updated.",
       "deleted": "Branch inventory deleted.",
       "unauthorized": "Your session has expired. Please sign in again."
+    },
+    "sections": {
+      "label": "Branch inventory sections",
+      "inventory": "Branch stock",
+      "transferHistory": "Transfer history"
+    },
+    "transferHistory": {
+      "title": "Branch stock transfer history",
+      "description": "Review transfers from this branch to other branches or inventories.",
+      "localOnlyNotice": "UI preview only: transfer history changes are held in this page and are not sent to the server.",
+      "actions": {
+        "toBranch": "Transfer to branch",
+        "toInventory": "Transfer to inventory",
+        "create": "Create transfer",
+        "clearFilters": "Clear filters",
+        "editNamed": "Update transfer for {name}",
+        "deleteNamed": "Delete transfer for {name}",
+        "mutationsUnavailable": "Transfer history cannot be updated or deleted through the available API."
+      },
+      "filter": {
+        "targetType": "Target type",
+        "allTargetTypes": "All target types",
+        "source": "Source",
+        "allSources": "All sources",
+        "target": "Target",
+        "allTargets": "All targets",
+        "stock": "Stock",
+        "allStocks": "All stocks"
+      },
+      "targetType": {
+        "branch": "Branch",
+        "inventory": "Inventory"
+      },
+      "table": {
+        "source": "Source",
+        "target": "Target",
+        "targetType": "Target type",
+        "stock": "Stock",
+        "quantity": "Quantity"
+      },
+      "resultsCount": "{count, plural, one {{count, number, western} transfer} other {{count, number, western} transfers}}",
+      "pagination": {
+        "showing": "Showing {start}–{end} of {total}",
+        "pageSize": "Rows per page",
+        "page": "Page {page} of {total}",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "empty": {
+        "title": "No transfers found",
+        "description": "Create a branch stock transfer to see it listed here.",
+        "filteredDescription": "No transfers match the selected filters."
+      },
+      "form": {
+        "createTitle": {
+          "branch": "Transfer stock to a branch",
+          "inventory": "Transfer stock to an inventory"
+        },
+        "createDescription": {
+          "branch": "Choose a destination branch, branch stock, and quantity.",
+          "inventory": "Choose a destination inventory, branch stock, and quantity."
+        },
+        "editTitle": "Update branch stock transfer",
+        "editDescription": "Update the destination, stock, or transfer quantity.",
+        "userTarget": "Destination",
+        "selectTarget": {
+          "branch": "Select a branch",
+          "inventory": "Select an inventory"
+        },
+        "stock": "Branch stock",
+        "selectStock": "Select branch stock",
+        "selectStockForQuantity": "Select a stock item to see its available quantity.",
+        "availableQuantity": "Available quantity to transfer: {quantity}",
+        "quantity": "Quantity",
+        "quantityPlaceholder": "Enter quantity",
+        "validation": {
+          "targetRequired": "Select a destination.",
+          "stockRequired": "Select branch stock.",
+          "quantityInvalid": "Enter a positive whole number.",
+          "quantityExceedsAvailable": "Quantity cannot exceed the available {quantity}."
+        }
+      },
+      "delete": {
+        "title": "Delete this transfer?",
+        "description": "This will remove the local transfer of “{stock}” to “{target}”."
+      },
+      "feedback": {
+        "loadingOptions": "Loading branches, inventories, and branch stock…",
+        "created": "Stock transfer created.",
+        "createError": "The stock transfer could not be created.",
+        "mutationsUnavailable": "Branch transfer history supports listing and creation only; update and delete endpoints are not available.",
+        "optionsError": "Transfer form options could not be loaded.",
+        "unauthorized": "Your session has expired. Please sign in again.",
+        "selectSource": "Select a source branch before creating a transfer.",
+        "invalidOptions": "Choose a valid destination and stock item.",
+        "createdLocally": "Transfer added to this page only; it has not been sent to the server.",
+        "updatedLocally": "Transfer updated on this page only; it has not been sent to the server.",
+        "deletedLocally": "Transfer removed from this page only."
+      }
     }
   },
   "branchManagement": {
     "title": "Branch Management",
     "description": "Manage the branches available in your system.",
+    "sections": {
+      "label": "Branch management sections",
+      "branches": "Branches",
+      "supplies": "Supply history"
+    },
     "actions": {
       "add": "Add Branch",
+      "supply": "Supply",
+      "supplying": "Supplying…",
       "view": "View",
       "edit": "Edit",
       "delete": "Delete",
@@ -1598,9 +1883,9 @@
       "supply": {
         "title": "Sales and maintenance statistics",
         "description": "Supply values reported for this branch.",
-        "sales": "Sales",
+        "sales": "Receipts and sales",
         "maintenance": "Maintenance",
-        "salesSum": "Sales sum",
+        "receiptsTotal": "Receipts total",
         "salesTotal": "Sales total",
         "maintenanceSum": "Maintenance sum",
         "maintenanceTotal": "Maintenance total",
@@ -1623,12 +1908,84 @@
     "feedback": {
       "created": "Branch created.",
       "updated": "Branch updated.",
-      "deleted": "Branch deleted."
+      "deleted": "Branch deleted.",
+      "supplied": "Branch supply snapshot created."
+    },
+    "supplies": {
+      "title": "Branch supplies history",
+      "description": "Review supply and maintenance records by branch.",
+      "actions": {
+        "view": "View details",
+        "edit": "Update",
+        "delete": "Delete",
+        "clearFilters": "Clear filters",
+        "viewNamed": "View supply for {name}",
+        "editNamed": "Update supply for {name}",
+        "deleteNamed": "Delete supply for {name}"
+      },
+      "table": {
+        "receiptsTotal": "Receipts total",
+        "salesTotal": "Sales total",
+        "maintenanceSum": "Maintenance sum",
+        "maintenanceTotal": "Maintenance total",
+        "branch": "Branch",
+        "timestamp": "Date and time"
+      },
+      "filter": {
+        "branch": "Branch",
+        "allBranches": "All branches",
+        "dateFrom": "Date from",
+        "dateTo": "Date to"
+      },
+      "resultsCount": "{count, plural, one {{count, number, western} supply record} other {{count, number, western} supply records}}",
+      "pagination": {
+        "showing": "Showing {start}–{end} of {total}",
+        "pageSize": "Rows per page",
+        "page": "Page {page} of {total}",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "empty": {
+        "title": "No supply records yet",
+        "description": "Supply snapshots created from branch details appear here.",
+        "filteredDescription": "No supply records match the selected filters."
+      },
+      "form": {
+        "editTitle": "Update branch supply",
+        "description": "Update the totals for this supply snapshot. Its branch and timestamp are fixed.",
+        "selectBranch": "Select a branch",
+        "validation": {
+          "required": "Choose a branch, a valid timestamp, and non-negative values for all totals."
+        }
+      },
+      "details": {
+        "description": "Branch supply totals and timestamp"
+      },
+      "delete": {
+        "title": "Delete supply record?",
+        "description": "This will delete the supply record for “{branch}” from the server."
+      },
+      "feedback": {
+        "loading": "Loading branch supplies…",
+        "loadError": "Branch supply history could not be loaded.",
+        "unauthorized": "Your session has expired. Please sign in again.",
+        "updateError": "The supply record could not be updated.",
+        "deleteError": "The supply record could not be deleted.",
+        "updated": "Supply record updated.",
+        "deleted": "Supply record deleted."
+      }
     }
   },
   "employees": {
     "title": "Employee Management",
-    "description": "Manage employee roles, branch assignments, and account access.",
+    "description": "Manage employee accounts and review your own session.",
+    "sections": {
+      "label": "Employee management sections",
+      "employees": "Employees",
+      "sessions": "Employee sessions",
+      "sessionHistory": "Session history",
+      "ownSession": "My session"
+    },
     "actions": {
       "add": "Add Employee",
       "view": "View",
@@ -1647,6 +2004,9 @@
       "close": "Close",
       "cancel": "Cancel",
       "create": "Create employee",
+      "save": "Save",
+      "saving": "Saving…",
+      "deleting": "Deleting…",
       "saveChanges": "Save changes",
       "retry": "Retry"
     },
@@ -1677,6 +2037,69 @@
       "branch": "Branch",
       "status": "Status",
       "actions": "Actions"
+    },
+    "sessions": {
+      "title": "Employee sessions",
+      "description": "Current session status for employees.",
+      "routeUnavailable": "The backend currently uses the session-history route for both history and current sessions. A distinct current-session endpoint is needed before this list can be populated.",
+      "table": {
+        "employee": "Employee name",
+        "status": "Status",
+        "timestamp": "Time"
+      },
+      "status": {
+        "open": "Open",
+        "close": "Closed"
+      },
+      "notStartedYet": "Not started yet",
+      "empty": "No employee sessions are available."
+    },
+    "sessionHistory": {
+      "title": "Employee session history",
+      "description": "Review and manage previous employee sessions.",
+      "table": {
+        "employee": "Employee name",
+        "start": "Start",
+        "end": "End"
+      },
+      "actions": {
+        "update": "Update",
+        "updateNamed": "Update session for {name}",
+        "delete": "Delete",
+        "deleteNamed": "Delete session for {name}"
+      },
+      "empty": "No employee session history is available.",
+      "loadError": "Employee session history could not be loaded.",
+      "updated": "Employee session history updated.",
+      "deleted": "Employee session history deleted.",
+      "updateError": "The session history record could not be updated.",
+      "deleteError": "The session history record could not be deleted.",
+      "editTitle": "Update employee session",
+      "editDescription": "Update the start and end times for {name}.",
+      "deleteTitle": "Delete employee session?",
+      "deleteDescription": "Delete the session history record for {name}?",
+      "validation": {
+        "required": "Enter a start time, an end time, or both.",
+        "invalid": "Enter valid session dates."
+      }
+    },
+    "ownSession": {
+      "title": "My employee session",
+      "description": "Open or close your work session and review its elapsed time.",
+      "actions": {
+        "open": "Open session",
+        "close": "Close session"
+      },
+      "elapsedTime": "Time elapsed",
+      "noRunningSession": "There isn't any running session.",
+      "yourSessionStartedAt": "Your session has started at {start}.",
+      "beforeSix": "Session time is not before 6 AM.",
+      "afterEleven": "Session time is not before 11 AM.",
+      "serverActionsUnavailable": "Session information is unavailable until you sign in.",
+      "scheduleErrorsReturnedByServer": "The server will report if a session cannot be opened because of its allowed time window.",
+      "loadError": "Your session could not be loaded.",
+      "operationError": "The session action could not be completed.",
+      "loading": "Loading your session…"
     },
     "pagination": {
       "showing": "Showing {start}–{end} of {total}",
