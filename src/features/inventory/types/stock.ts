@@ -30,10 +30,7 @@ export type AddStockDto = {
   batch_wholesale_price_per_piece: number;
   total_quantity: number;
   supplierId: string;
-  supplierdepositAmount: number;
-  comments: string;
-  supplierNextDepositAmount: number;
-  NextdeositDate: string;
+  comments?: string;
   serialNumber: string;
 };
 

@@ -46,7 +46,7 @@ export type SupplierTransactionDetail = {
 };
 
 export type CreateSupplierTransactionDto = {
-  nextDepositId: string;
+  supplierId: string;
   comments: string;
   depositAmount: string;
 };

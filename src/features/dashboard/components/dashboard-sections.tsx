@@ -9,6 +9,7 @@ import {
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/list-value-badge";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 import type {
@@ -235,10 +236,9 @@ export function InventorySummary({ inventory, locale }: InventorySummaryProps) {
         <ul className="space-y-3">
           {statuses.map((status) => (
             <li key={status.key} className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span className={`size-2 rounded-full ${status.color}`} />
+              <StatusBadge status={status.key}>
                 {t(`inventory.${status.key}`)}
-              </span>
+              </StatusBadge>
               <span className="text-sm font-medium tabular-nums">
                 {formatNumber(status.count, locale)}
               </span>

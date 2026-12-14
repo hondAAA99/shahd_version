@@ -31,6 +31,14 @@ export function ExpenseDetailsSheet({
 }: ExpenseDetailsSheetProps) {
   const t = useTranslations("expenses");
   const locale = useLocale() as Locale;
+  const expenseDate = expense?.deferredDate ?? expense?.createdAt;
+  const formattedExpenseDate =
+    expenseDate && Number.isFinite(new Date(expenseDate).getTime())
+      ? formatDate(expenseDate, locale, {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : t("states.notAvailable");
 
   return (
     <Sheet
@@ -62,7 +70,10 @@ export function ExpenseDetailsSheet({
             </SheetHeader>
             <dl className="grid gap-5 p-6">
               <Detail label={t("table.name")} value={expense.expenseName} />
-              <Detail label={t("table.detail")} value={expense.expenseDetail} />
+              <Detail
+                label={t("table.detail")}
+                value={expense.expenseDetail || t("states.notAvailable")}
+              />
               <Detail
                 label={t("table.price")}
                 value={formatCurrency(expense.price, locale)}
@@ -70,14 +81,7 @@ export function ExpenseDetailsSheet({
               />
               <Detail
                 label={t("table.timestamp")}
-                value={
-                  Number.isFinite(new Date(expense.timestamp).getTime())
-                    ? formatDate(expense.timestamp, locale, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })
-                    : t("states.notAvailable")
-                }
+                value={formattedExpenseDate}
               />
               <Detail label={t("details.id")} value={expense._id} direction="ltr" />
             </dl>

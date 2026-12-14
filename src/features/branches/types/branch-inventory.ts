@@ -19,6 +19,7 @@ export const branchStockStatusValues: readonly BranchStockStatus[] = [
 export type BranchInventoryRecord = {
   _id: string
   productId: BranchInventoryProduct
+  branchId?: string | { _id?: string; name?: string } | null
   branchQuantity: number
   status?: BranchStockStatus
 }
@@ -44,4 +45,6 @@ export type BranchStockTransfer = {
     serialNumber?: string
   }
   quantity: number
+  createdAt?: string
+  stockProductId?: string
 }

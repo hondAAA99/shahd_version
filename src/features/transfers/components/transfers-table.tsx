@@ -4,6 +4,7 @@ import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { formatDate, formatNumber } from "@/lib/format";
 import type {
   TransferBranchReference,
@@ -11,20 +12,30 @@ import type {
   TransferPage,
   TransferProductReference,
 } from "../types/transfer";
+import type { InventoryRecord } from "@/features/inventory/types/inventory";
 
 type TransfersTableProps = {
   transfers: TransferPage;
   branches: TransferBranchReference[];
+  inventories: InventoryRecord[];
   products: TransferProductReference[];
-  branchId: string;
+  targetType: "branch" | "inventory" | "";
+  targetId: string;
+  sourceInventoryId: string;
   productId: string;
+  dateFrom: string;
+  dateTo: string;
   filtersDisabled: boolean;
   canAdd: boolean;
   addDisabled: boolean;
   canEdit: boolean;
   canDelete: boolean;
-  onBranchChange: (id: string) => void;
+  onTargetTypeChange: (type: "branch" | "inventory" | "") => void;
+  onTargetChange: (id: string) => void;
+  onSourceInventoryChange: (id: string) => void;
   onProductChange: (id: string) => void;
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
   onClearFilters: () => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
@@ -37,16 +48,25 @@ type TransfersTableProps = {
 export function TransfersTable({
   transfers,
   branches,
+  inventories,
   products,
-  branchId,
+  targetType,
+  targetId,
+  sourceInventoryId,
   productId,
+  dateFrom,
+  dateTo,
   filtersDisabled,
   canAdd,
   addDisabled,
   canEdit,
   canDelete,
-  onBranchChange,
+  onTargetTypeChange,
+  onTargetChange,
+  onSourceInventoryChange,
   onProductChange,
+  onDateFromChange,
+  onDateToChange,
   onClearFilters,
   onPageChange,
   onPageSizeChange,
@@ -62,14 +82,25 @@ export function TransfersTable({
       ? 0
       : (transfers.page - 1) * transfers.pageSize + 1;
   const end = Math.min(transfers.page * transfers.pageSize, transfers.totalItems);
-  const hasActiveFilters = branchId !== "all" || productId !== "all";
+  const hasActiveFilters = Boolean(
+    targetType || targetId || sourceInventoryId || dateFrom || dateTo ||
+    productId !== "all",
+  );
+  const targetOptions =
+    targetType === "branch" ? branches : targetType === "inventory" ? inventories : [];
 
-  function getBranchName(transfer: TransferItem) {
+  function getTargetName(transfer: TransferItem) {
+    const targetId =
+      transfer.targetType === "inventory"
+        ? transfer.inventoryId?._id
+        : transfer.branchId?._id;
     return (
-      (transfer.branchId
-        ? branches.find((branch) => branch._id === transfer.branchId?._id)?.name
-        : undefined) ??
-      transfer.branchId?.name ??
+      (transfer.targetType === "inventory"
+        ? inventories.find((inventory) => inventory._id === targetId)?.name
+        : branches.find((branch) => branch._id === targetId)?.name) ??
+      (transfer.targetType === "inventory"
+        ? transfer.inventoryId?.name
+        : transfer.branchId?.name) ??
       t("details.notAvailable")
     );
   }
@@ -145,27 +176,57 @@ export function TransfersTable({
   return (
     <Card className="gap-0 overflow-hidden p-0">
       <div className="flex flex-col gap-3 border-b border-border p-4 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 lg:w-auto lg:min-w-56">
-            <span className="shrink-0 text-sm text-muted-foreground">
-              {t("filter.branch")}
-            </span>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
+            <span className="shrink-0 text-sm text-muted-foreground">{t("filter.targetType")}</span>
             <select
-              value={branchId}
+              value={targetType}
               disabled={filtersDisabled}
-              onChange={(event) => onBranchChange(event.currentTarget.value)}
-              aria-label={t("filter.branch")}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                onTargetTypeChange(
+                  value === "branch" || value === "inventory" ? value : "",
+                );
+              }}
+              aria-label={t("filter.targetType")}
               className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
             >
-              <option value="all">{t("filter.allBranches")}</option>
-              {branches.map((branch) => (
-                <option key={branch._id} value={branch._id}>
-                  {branch.name}
-                </option>
+              <option value="">{t("filter.allTargetTypes")}</option>
+              <option value="branch">{t("filter.targetTypes.branch")}</option>
+              <option value="inventory">{t("filter.targetTypes.inventory")}</option>
+            </select>
+          </label>
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
+            <span className="shrink-0 text-sm text-muted-foreground">{t("filter.target")}</span>
+            <select
+              value={targetId}
+              disabled={filtersDisabled || !targetType}
+              onChange={(event) => onTargetChange(event.currentTarget.value)}
+              aria-label={t("filter.target")}
+              className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="">{t("filter.allTargets")}</option>
+              {targetOptions.map((option) => (
+                <option key={option._id} value={option._id}>{option.name}</option>
               ))}
             </select>
           </label>
-          <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 lg:w-auto lg:min-w-64">
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
+            <span className="shrink-0 text-sm text-muted-foreground">{t("filter.sourceInventory")}</span>
+            <select
+              value={sourceInventoryId}
+              disabled={filtersDisabled}
+              onChange={(event) => onSourceInventoryChange(event.currentTarget.value)}
+              aria-label={t("filter.sourceInventory")}
+              className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
+            >
+              <option value="">{t("filter.allSourceInventories")}</option>
+              {inventories.map((inventory) => (
+                <option key={inventory._id} value={inventory._id}>{inventory.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
             <span className="shrink-0 text-sm text-muted-foreground">
               {t("filter.product")}
             </span>
@@ -183,6 +244,14 @@ export function TransfersTable({
                 </option>
               ))}
             </select>
+          </label>
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
+            <span className="shrink-0 text-sm text-muted-foreground">{t("filter.dateFrom")}</span>
+            <Input type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => onDateFromChange(event.currentTarget.value)} />
+          </label>
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
+            <span className="shrink-0 text-sm text-muted-foreground">{t("filter.dateTo")}</span>
+            <Input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => onDateToChange(event.currentTarget.value)} />
           </label>
           {hasActiveFilters && (
             <Button
@@ -207,7 +276,7 @@ export function TransfersTable({
               <thead className="bg-muted/40">
                 <tr className="border-b border-border">
                   <th scope="col" className="w-[22%] px-4 py-3.5 text-start font-medium">
-                    {t("table.branch")}
+                    {t("table.destination")}
                   </th>
                   <th scope="col" className="w-[27%] px-4 py-3.5 text-start font-medium">
                     {t("table.product")}
@@ -231,7 +300,7 @@ export function TransfersTable({
                   >
                     <th scope="row" className="px-4 py-4 text-start font-medium">
                       <span className="block break-words">
-                        {getBranchName(transfer)}
+                        {getTargetName(transfer)}
                       </span>
                     </th>
                     <td className="px-4 py-4">
@@ -263,7 +332,7 @@ export function TransfersTable({
                       {transfer.productId?.productName ?? t("details.notAvailable")}
                     </h2>
                     <p className="mt-1 break-words text-sm text-muted-foreground">
-                      {getBranchName(transfer)}
+                      {getTargetName(transfer)}
                     </p>
                   </div>
                   {actions(transfer)}
@@ -300,7 +369,7 @@ export function TransfersTable({
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
-                  {[5, 10, 20].map((pageSize) => (
+                  {[50].map((pageSize) => (
                     <option key={pageSize} value={pageSize}>
                       {pageSize}
                     </option>

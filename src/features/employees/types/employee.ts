@@ -2,13 +2,15 @@ export type EmployeeRole =
   | "admin"
   | "inventory-man"
   | "cashier"
-  | "sales-man";
+  | "sales-man"
+  | "maintenance-worker";
 
 export type BackendEmployeeRole =
   | "admin"
   | "inventory-man"
   | "cashier"
-  | "salesMan";
+  | "salesMan"
+  | "maintenance-worker";
 
 export type EmployeeItem = {
   _id: string;
@@ -66,4 +68,9 @@ export type EmployeeListFilters = {
 export type EmployeeCredentials = {
   email: string;
   password: string;
+};
+
+export type EmployeeWorkingHours = {
+  startTime: string;
+  endTime: string;
 };

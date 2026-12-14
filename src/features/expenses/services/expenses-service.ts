@@ -20,7 +20,7 @@ export class ExpenseServiceError extends Error {
 
 export async function listExpenses(
   token: string,
-  { page, limit, timestamp }: ExpenseListParams,
+  { page, limit, dateFrom, dateTo }: ExpenseListParams,
 ): Promise<ExpensePage> {
   return apiClient.get<ExpensePage>('/expenses', {
     token,
@@ -28,7 +28,8 @@ export async function listExpenses(
     params: {
       page,
       limit,
-      timestamp: timestamp?.trim() || undefined,
+      dateFrom: dateFrom?.trim() || undefined,
+      dateTo: dateTo?.trim() || undefined,
     },
   })
 }

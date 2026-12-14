@@ -42,7 +42,8 @@ function isAuthRole(value: unknown): value is AuthRole {
     value === "admin" ||
     value === "inventory-man" ||
     value === "cashier" ||
-    value === "salesman"
+    value === "salesman" ||
+    value === "maintenance-worker"
   );
 }
 
@@ -108,11 +109,10 @@ export function restoreMockSession(
 export function getRoleHomePath(role: AuthRole): string {
   switch (role) {
     case "cashier":
-      return "/cashier/dashboard";
     case "inventory-man":
-      return "/inventory";
     case "salesman":
-      return "/products";
+    case "maintenance-worker":
+      return "/employee-dashboard";
     default:
       return "/dashboard";
   }
@@ -123,6 +123,7 @@ export function isAuthRoleValue(value: string | undefined): value is AuthRole {
     value === "admin" ||
     value === "inventory-man" ||
     value === "cashier" ||
-    value === "salesman"
+    value === "salesman" ||
+    value === "maintenance-worker"
   );
 }

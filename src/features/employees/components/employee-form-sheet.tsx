@@ -35,6 +35,7 @@ const employeeRoles: EmployeeRole[] = [
   "inventory-man",
   "cashier",
   "sales-man",
+  "maintenance-worker",
 ];
 
 export function EmployeeFormSheet({
@@ -56,7 +57,10 @@ export function EmployeeFormSheet({
     role: false,
     branch: false,
   });
-  const branchRequired = role === "cashier" || role === "sales-man";
+  const branchRequired =
+    role === "cashier" ||
+    role === "sales-man" ||
+    role === "maintenance-worker";
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

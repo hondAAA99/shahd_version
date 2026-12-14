@@ -1,0 +1,81 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import type { Spare } from "../types/spare";
+
+type DeleteSpareSheetProps = {
+  spare: Spare | null;
+  errorMessage: string;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+};
+
+export function DeleteSpareSheet({
+  spare,
+  errorMessage,
+  onOpenChange,
+  onConfirm,
+}: DeleteSpareSheetProps) {
+  const t = useTranslations("maintenanceSpares");
+  const locale = useLocale();
+
+  return (
+    <Sheet
+      open={spare !== null}
+      onOpenChange={(open) => {
+        if (!open) onOpenChange(false);
+      }}
+    >
+      <SheetContent
+        side={locale === "ar" ? "left" : "right"}
+        showCloseButton={false}
+        className="w-full gap-0 p-0 sm:max-w-md"
+      >
+        <SheetHeader className="relative border-b border-border p-6 pe-14">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("actions.close")}
+            title={t("actions.close")}
+            onClick={() => onOpenChange(false)}
+            className="absolute end-3 top-3"
+          >
+            <X aria-hidden="true" />
+          </Button>
+          <SheetTitle>{t("delete.title")}</SheetTitle>
+          <SheetDescription>
+            {t("delete.description", { name: spare?.name ?? "" })}
+          </SheetDescription>
+        </SheetHeader>
+        {errorMessage && (
+          <p role="alert" className="px-6 pt-4 text-sm text-destructive">
+            {errorMessage}
+          </p>
+        )}
+        <SheetFooter className="flex-row justify-end p-6">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            {t("actions.cancel")}
+          </Button>
+          <Button type="button" variant="destructive" onClick={onConfirm}>
+            {t("actions.delete")}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}

@@ -1,13 +1,15 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { useRouter } from "@/i18n/navigation";
 import type { ProductDetail } from "@/features/products/types/product";
 import { listProducts } from "@/features/products/services/products-service";
+import { ProductsManagement } from "@/features/products/components/products-management";
+import { ProductTypesManagement } from "@/features/product-types/components/product-types-management";
 import {
   listSupplierOptionsFromApi,
 } from "@/features/suppliers/services/suppliers-service";
@@ -34,11 +36,15 @@ import type {
 import { DeleteStockSheet } from "./delete-stock-sheet";
 import { InventoriesManagement } from "./inventories-management";
 import { InventoryStockManagement } from "./inventory-stock-management";
+import { InventorySparesManagement } from "@/features/maintenance/components/inventory-spares-management";
+import { MaintenanceSpareTransferHistory } from "@/features/maintenance/components/maintenance-spare-transfer-history";
+import { StockHistoryManagement } from "./stock-history-management";
 import { StockDetailsSheet } from "./stock-details-sheet";
 import { StockFormSheet } from "./stock-form-sheet";
 import { StockTable } from "./stock-table";
+import { TransfersManagement } from "@/features/transfers/components/transfers-management";
 
-const pageSizes = [5, 10, 20] as const;
+const pageSizes = [50] as const;
 const lookupPageSize = 100;
 
 async function listAllCatalogueProducts(token: string): Promise<ProductDetail[]> {
@@ -59,48 +65,216 @@ async function listAllCatalogueProducts(token: string): Promise<ProductDetail[]>
   return products;
 }
 
-type InventorySection = "stock" | "inventories" | "inventoryStocks";
+const inventoryGroups = [
+  "productsAndStock",
+  "inventoriesAndTransfers",
+  "inventorySpares",
+] as const;
+const productsAndStockSections = [
+  "products",
+  "productTypes",
+  "stock",
+  "stockHistory",
+] as const;
+const inventoriesAndTransfersSections = [
+  "inventories",
+  "inventoryStocks",
+  "stockTransfers",
+] as const;
+const inventorySparesSections = ["spares", "transferHistory"] as const;
+
+type InventoryGroup = (typeof inventoryGroups)[number];
+type ProductsAndStockSection = (typeof productsAndStockSections)[number];
+type InventoriesAndTransfersSection =
+  (typeof inventoriesAndTransfersSections)[number];
+type InventorySparesSection = (typeof inventorySparesSections)[number];
+
+function InventoryTabList<T extends string>({
+  items,
+  selected,
+  onSelect,
+  labelFor,
+  ariaLabel,
+  idPrefix,
+  locale,
+}: {
+  items: readonly T[];
+  selected: T;
+  onSelect: (item: T) => void;
+  labelFor: (item: T) => string;
+  ariaLabel: string;
+  idPrefix: string;
+  locale: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className="flex gap-1 overflow-x-auto border-b border-border"
+    >
+      {items.map((item, index) => (
+        <button
+          key={item}
+          id={`${idPrefix}-tab-${item}`}
+          type="button"
+          role="tab"
+          aria-selected={selected === item}
+          aria-controls={`${idPrefix}-panel-${item}`}
+          onClick={() => onSelect(item)}
+          onKeyDown={(event) => {
+            const isNextKey =
+              event.key === (locale === "ar" ? "ArrowLeft" : "ArrowRight");
+            const isPreviousKey =
+              event.key === (locale === "ar" ? "ArrowRight" : "ArrowLeft");
+            const nextIndex = isNextKey
+              ? (index + 1) % items.length
+              : isPreviousKey
+                ? (index - 1 + items.length) % items.length
+                : event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? items.length - 1
+                    : null;
+            if (nextIndex !== null) {
+              event.preventDefault();
+              onSelect(items[nextIndex]);
+              event.currentTarget.parentElement
+                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[
+                  nextIndex
+                ]
+                ?.focus();
+            }
+          }}
+          className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+            selected === item
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {labelFor(item)}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function InventoryManagement() {
+  const locale = useLocale();
   const t = useTranslations("inventory");
-  const [section, setSection] = useState<InventorySection>("stock");
-  const sections: InventorySection[] = [
-    "stock",
-    "inventories",
-    "inventoryStocks",
-  ];
+  const [group, setGroup] = useState<InventoryGroup>("productsAndStock");
+  const [productsAndStockSection, setProductsAndStockSection] =
+    useState<ProductsAndStockSection>("stock");
+  const [inventoriesAndTransfersSection, setInventoriesAndTransfersSection] =
+    useState<InventoriesAndTransfersSection>("inventories");
+  const [inventorySparesSection, setInventorySparesSection] =
+    useState<InventorySparesSection>("spares");
 
   return (
     <div className="mx-auto w-full max-w-[90rem] space-y-6">
-      <nav
-        aria-label={t("sections.navigationLabel")}
-        className="flex flex-wrap gap-2 border-b border-border pb-3"
-      >
-        {sections.map((key) => (
-          <Button
-            key={key}
-            id={`inventory-tab-${key}`}
-            type="button"
-            aria-pressed={section === key}
-            variant={section === key ? "default" : "outline"}
-            onClick={() => setSection(key)}
-          >
-            {t(`sections.tabs.${key}`)}
-          </Button>
-        ))}
-      </nav>
+      <InventoryTabList
+        items={inventoryGroups}
+        selected={group}
+        onSelect={setGroup}
+        labelFor={(item) => t(`sections.groups.${item}`)}
+        ariaLabel={t("sections.navigationLabel")}
+        idPrefix="inventory-group"
+        locale={locale}
+      />
 
-      <div
-        id={`inventory-panel-${section}`}
+      <section
+        id={`inventory-group-panel-${group}`}
+        role="tabpanel"
+        aria-labelledby={`inventory-group-tab-${group}`}
+        tabIndex={0}
+        className="space-y-6"
       >
-        {section === "stock" ? (
-          <MainStockManagement />
-        ) : section === "inventories" ? (
-          <InventoriesManagement />
+        {group === "productsAndStock" ? (
+          <>
+            <InventoryTabList
+              items={productsAndStockSections}
+              selected={productsAndStockSection}
+              onSelect={setProductsAndStockSection}
+              labelFor={(item) => t(`sections.tabs.${item}`)}
+              ariaLabel={t("sections.productsAndStockNavigationLabel")}
+              idPrefix="inventory-products-stock"
+              locale={locale}
+            />
+            <div
+              id={`inventory-products-stock-panel-${productsAndStockSection}`}
+              role="tabpanel"
+              aria-labelledby={`inventory-products-stock-tab-${productsAndStockSection}`}
+              tabIndex={0}
+            >
+              {productsAndStockSection === "stock" ? (
+                <MainStockManagement />
+              ) : null}
+              {productsAndStockSection === "products" ? (
+                <ProductsManagement hideSectionNavigation />
+              ) : null}
+              {productsAndStockSection === "productTypes" ? (
+                <ProductTypesManagement />
+              ) : null}
+              {productsAndStockSection === "stockHistory" ? (
+                <StockHistoryManagement />
+              ) : null}
+            </div>
+          </>
+        ) : group === "inventoriesAndTransfers" ? (
+          <>
+            <InventoryTabList
+              items={inventoriesAndTransfersSections}
+              selected={inventoriesAndTransfersSection}
+              onSelect={setInventoriesAndTransfersSection}
+              labelFor={(item) => t(`sections.tabs.${item}`)}
+              ariaLabel={t("sections.inventoriesAndTransfersNavigationLabel")}
+              idPrefix="inventory-records-transfers"
+              locale={locale}
+            />
+            <div
+              id={`inventory-records-transfers-panel-${inventoriesAndTransfersSection}`}
+              role="tabpanel"
+              aria-labelledby={`inventory-records-transfers-tab-${inventoriesAndTransfersSection}`}
+              tabIndex={0}
+            >
+              {inventoriesAndTransfersSection === "inventories" ? (
+                <InventoriesManagement />
+              ) : null}
+              {inventoriesAndTransfersSection === "inventoryStocks" ? (
+                <InventoryStockManagement />
+              ) : null}
+              {inventoriesAndTransfersSection === "stockTransfers" ? (
+                <TransfersManagement />
+              ) : null}
+            </div>
+          </>
         ) : (
-          <InventoryStockManagement />
+          <>
+            <InventoryTabList
+              items={inventorySparesSections}
+              selected={inventorySparesSection}
+              onSelect={setInventorySparesSection}
+              labelFor={(item) =>
+                t(`sections.inventorySparesTabs.${item}`)
+              }
+              ariaLabel={t("sections.inventorySparesNavigationLabel")}
+              idPrefix="inventory-spares"
+              locale={locale}
+            />
+            <div
+              id={`inventory-spares-panel-${inventorySparesSection}`}
+              role="tabpanel"
+              aria-labelledby={`inventory-spares-tab-${inventorySparesSection}`}
+              tabIndex={0}
+            >
+              {inventorySparesSection === "spares" ? (
+                <InventorySparesManagement />
+              ) : (
+                <MaintenanceSpareTransferHistory kind="inventory" />
+              )}
+            </div>
+          </>
         )}
-      </div>
+      </section>
     </div>
   );
 }
@@ -108,13 +282,13 @@ export function InventoryManagement() {
 function MainStockManagement() {
   const t = useTranslations("inventory");
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const [products, setProducts] = useState<ProductDetail[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierListItem[]>([]);
   const [stocks, setStocks] = useState<StockPage>({
     items: [],
     page: 1,
-    pageSize: 5,
+    pageSize: 50,
     totalItems: 0,
     totalPages: 0,
   });
@@ -124,7 +298,7 @@ function MainStockManagement() {
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearchError, setHasSearchError] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(5);
+  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(50);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingStock, setEditingStock] = useState<StockRecord | null>(null);
   const [viewingStock, setViewingStock] = useState<StockRecord | null>(null);
@@ -151,11 +325,10 @@ function MainStockManagement() {
       );
 
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   const loadLookups = useCallback(async () => {
@@ -211,13 +384,12 @@ function MainStockManagement() {
         result.reason instanceof ApiClientError &&
         result.reason.status === 401
       )) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     } finally {
       setIsLookupLoading(false);
     }
-  }, [logout, router, t, token]);
+  }, [router, t, token]);
 
   const loadStockPage = useCallback(
     async (

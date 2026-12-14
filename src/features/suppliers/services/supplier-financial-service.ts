@@ -1,4 +1,4 @@
-import { ApiClientError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 import type {
   CreateSupplierDepositDto,
   CreateSupplierTransactionDto,
@@ -18,6 +18,8 @@ type SupplierDepositListParams = {
 
 type SupplierTransferListParams = SupplierDepositListParams & {
   supplierId?: string;
+  DateFrom?: string;
+  DateTo?: string;
 };
 
 export async function listSupplierDeposits(
@@ -31,21 +33,6 @@ export async function listSupplierDeposits(
       params,
     },
   );
-}
-
-export async function listAllSupplierDeposits(
-  token: string,
-): Promise<SupplierDepositListItem[]> {
-  const limit = 100;
-  const firstPage = await listSupplierDeposits(token, { page: 1, limit });
-  const deposits = [...firstPage.data];
-
-  for (let page = 2; page <= firstPage.meta.totalPages; page += 1) {
-    const response = await listSupplierDeposits(token, { page, limit });
-    deposits.push(...response.data);
-  }
-
-  return deposits;
 }
 
 export async function getSupplierDeposit(
@@ -116,10 +103,6 @@ export async function createSupplierTransaction(
   token: string,
   request: CreateSupplierTransactionDto,
 ): Promise<{ message: string }> {
-  if (!request.nextDepositId.trim()) {
-    throw new ApiClientError("A nextDepositId is required to create a supplier transfer.", 0);
-  }
-
   return apiClient.post<{ message: string }>(
     "/suppliers/transfer",
     request,

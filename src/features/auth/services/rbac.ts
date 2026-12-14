@@ -7,6 +7,13 @@ const allRoles: readonly AuthRole[] = [
   "salesman",
 ];
 
+const employeeRoles: readonly AuthRole[] = [
+  "inventory-man",
+  "cashier",
+  "salesman",
+  "maintenance-worker",
+];
+
 const routePermissions: Record<string, readonly AuthRole[]> = {
   "/dashboard": ["admin"],
   "/cashier/dashboard": ["cashier"],
@@ -20,14 +27,16 @@ const routePermissions: Record<string, readonly AuthRole[]> = {
   "/supplier-transactions": ["admin", "inventory-man"],
   "/branches": ["admin"],
   "/branch-inventory": ["admin", "cashier"],
-  "/employees": allRoles,
+  "/employees": ["admin"],
+  "/employee-dashboard": employeeRoles,
   "/sales": ["admin"],
   "/sales/dashboard": ["admin"],
   "/clients": ["admin"],
   "/wallets": ["admin"],
   "/expenses": ["admin"],
   "/maintenance": ["admin"],
-  "/access-denied": allRoles,
+  "/maintenance/cashier": ["cashier"],
+  "/access-denied": [...allRoles, "maintenance-worker"],
 };
 
 function normalizePathname(pathname: string): string {

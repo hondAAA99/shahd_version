@@ -1,6 +1,7 @@
 export type Branch = {
   _id: string;
   name: string;
+  supply?: BranchSupply | null;
 };
 
 export type BranchSupply = {

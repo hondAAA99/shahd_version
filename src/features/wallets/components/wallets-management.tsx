@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  ArrowDownToLine,
   ArrowDownUp,
+  ArrowUpFromLine,
   Eye,
   Pencil,
   Plus,
@@ -13,9 +15,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CategoryBadge } from "@/components/ui/list-value-badge";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { Input } from "@/components/ui/input";
-import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateKey } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 import { ApiClientError } from "@/lib/api-client";
 import {
@@ -31,6 +34,7 @@ import {
   listWalletTransactions,
   listWalletTypes,
   listWallets,
+  updateWalletTransaction,
   updateWallet,
   updateWalletType,
   transferWallet,
@@ -51,6 +55,7 @@ import {
   WalletDetailsSheet,
   WalletTransactionDeleteSheet,
   WalletTransactionDetailsSheet,
+  WalletTransactionFormSheet,
   type WalletDeleteTarget,
 } from "./wallet-record-sheets";
 import { WalletTypeFormSheet } from "./wallet-type-form-sheet";
@@ -61,26 +66,16 @@ import {
 } from "./wallet-operation-sheet";
 
 type Section = "wallets" | "types" | "transactions";
-type SortOrder = "phone-asc" | "phone-desc" | "balance-asc" | "balance-desc";
 
 const EMPTY_WALLET_PAGE: PaginatedResponse<Wallet> = {
-  meta: { totalDoc: 0, currentPage: 1, totalPages: 1, limit: 10 },
+  meta: { totalDoc: 0, currentPage: 1, totalPages: 1, limit: 50 },
   data: [],
 };
 
 const EMPTY_TRANSACTION_PAGE: PaginatedResponse<WalletTransaction> = {
-  meta: { totalDoc: 0, currentPage: 1, totalPages: 1, limit: 10 },
+  meta: { totalDoc: 0, currentPage: 1, totalPages: 1, limit: 50 },
   data: [],
 };
-
-function SummaryCard({ label, value }: { label: string; value: string }) {
-  return (
-    <Card className="gap-1 p-4 sm:p-5">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-xl font-semibold tracking-tight sm:text-2xl">{value}</p>
-    </Card>
-  );
-}
 
 function Pagination({
   page,
@@ -118,7 +113,7 @@ function Pagination({
             onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
             className="h-9 rounded-md border border-input bg-background px-2 text-foreground"
           >
-            {[5, 10, 20].map((size) => <option key={size} value={size}>{size}</option>)}
+            {[50].map((size) => <option key={size} value={size}>{size}</option>)}
           </select>
         </label>
         <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
@@ -148,12 +143,14 @@ export function WalletsManagement() {
   const [selectedOperationWalletId, setSelectedOperationWalletId] = useState("");
   const [operationType, setOperationType] = useState<WalletOperationKind | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("phone-asc");
   const [typeQuery, setTypeQuery] = useState("");
   const [transactionType, setTransactionType] = useState("all");
+  const [transactionDateFrom, setTransactionDateFrom] = useState("");
+  const [transactionDateTo, setTransactionDateTo] = useState("");
+  const [transactionPhoneNumber, setTransactionPhoneNumber] = useState("");
   const [walletFormOpen, setWalletFormOpen] = useState(false);
   const [typeFormOpen, setTypeFormOpen] = useState(false);
   const [editingWallet, setEditingWallet] = useState<Wallet | null>(null);
@@ -166,6 +163,7 @@ export function WalletsManagement() {
   const [detailsLoadError, setDetailsLoadError] = useState("");
   const [detailsRetryCount, setDetailsRetryCount] = useState(0);
   const [viewingTransaction, setViewingTransaction] = useState<WalletTransaction | null>(null);
+  const [editingTransaction, setEditingTransaction] = useState<WalletTransaction | null>(null);
   const [transactionDetailsLoading, setTransactionDetailsLoading] = useState(false);
   const [transactionDetailsError, setTransactionDetailsError] = useState("");
   const [transactionDetailsRetryCount, setTransactionDetailsRetryCount] = useState(0);
@@ -288,6 +286,9 @@ export function WalletsManagement() {
           page,
           limit: pageSize,
           transactionType: transactionType === "all" ? undefined : transactionType,
+          dateFrom: transactionDateFrom || undefined,
+          dateTo: transactionDateTo || undefined,
+          phoneNumber: transactionPhoneNumber || undefined,
         });
         if (!cancelled) {
           setTransactionResponse(result);
@@ -318,6 +319,9 @@ export function WalletsManagement() {
     t,
     token,
     transactionType,
+    transactionDateFrom,
+    transactionDateTo,
+    transactionPhoneNumber,
     transactionsReloadCounter,
   ]);
 
@@ -427,15 +431,8 @@ export function WalletsManagement() {
       .filter((wallet) =>
         (!normalizedQuery || wallet.phoneNumber.toLocaleLowerCase().includes(normalizedQuery)) &&
         (typeFilter === "all" || wallet.typeId === typeFilter),
-      )
-      .sort((left, right) => {
-        const direction = sortOrder.endsWith("asc") ? 1 : -1;
-        if (sortOrder.startsWith("phone")) {
-          return left.phoneNumber.localeCompare(right.phoneNumber) * direction;
-        }
-        return (left.money_amount - right.money_amount) * direction;
-      });
-  }, [wallets, query, typeFilter, sortOrder]);
+      );
+  }, [wallets, query, typeFilter]);
   const filteredTypes = useMemo(
     () => walletTypes.filter((type) => type.name.toLocaleLowerCase().includes(typeQuery.trim().toLocaleLowerCase())),
     [walletTypes, typeQuery],
@@ -444,7 +441,23 @@ export function WalletsManagement() {
     () => Array.from(new Set(transactions.map((transaction) => transaction.transactionType))).sort(),
     [transactions],
   );
-  const filteredTransactions = transactions;
+  const filteredTransactions = useMemo(() => {
+    const phone = transactionPhoneNumber.trim().toLocaleLowerCase();
+    return transactions.filter((transaction) => {
+      const date = new Date(transaction.timestamp);
+      const transactionDate = Number.isFinite(date.getTime())
+        ? formatDateKey(date)
+        : "";
+      const hasDateFilter = Boolean(transactionDateFrom || transactionDateTo);
+      return (
+        (!hasDateFilter ||
+          (transactionDate !== "" &&
+            (!transactionDateFrom || transactionDate >= transactionDateFrom) &&
+            (!transactionDateTo || transactionDate <= transactionDateTo))) &&
+        (!phone || (transaction.phoneNumber ?? "").toLocaleLowerCase().includes(phone))
+      );
+    });
+  }, [transactions, transactionDateFrom, transactionDateTo, transactionPhoneNumber]);
 
   const activeItems =
     section === "wallets" ? filteredWallets :
@@ -463,15 +476,6 @@ export function WalletsManagement() {
     (transactionsLoading || Boolean(transactionsLoadError)) &&
     transactionResponse.data.length === 0 &&
     transactionResponse.meta.totalDoc === 0;
-  const totalBalance = wallets.reduce((total, wallet) => total + wallet.money_amount, 0);
-  const totalCapacity = wallets.reduce((total, wallet) => {
-    const type = walletTypes.find((item) => item.id === wallet.typeId) ?? wallet.type;
-    return total + (type?.capacity ?? 0);
-  }, 0);
-  const remainingCapacity = wallets.reduce((total, wallet) => {
-    const type = walletTypes.find((item) => item.id === wallet.typeId) ?? wallet.type;
-    return total + ((type?.capacity ?? 0) - wallet.money_amount);
-  }, 0);
 
   async function refreshWalletList() {
     if (!token) {
@@ -718,6 +722,38 @@ export function WalletsManagement() {
     }
   }
 
+  async function handleTransactionUpdate(
+    input: Parameters<typeof updateWalletTransaction>[2],
+  ) {
+    if (!editingTransaction || isSubmitting) return;
+    if (!token) {
+      setFeedback({ kind: "error", message: t("feedback.unauthorized") });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setFeedback(null);
+    try {
+      await updateWalletTransaction(token, editingTransaction.id, input);
+      setEditingTransaction(null);
+      setFeedback({ kind: "success", message: t("transactions.updated") });
+      setTransactionsReloadCounter((current) => current + 1);
+      if (viewingTransaction?.id === editingTransaction.id) {
+        setViewingTransaction(null);
+      }
+    } catch (error) {
+      setFeedback({
+        kind: "error",
+        message:
+          error instanceof ApiClientError && error.status === 401
+            ? t("feedback.unauthorized")
+            : t("transactions.updateError"),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   function setSectionAndReset(nextSection: Section) {
     setSection(nextSection);
     setPage(1);
@@ -758,6 +794,12 @@ export function WalletsManagement() {
     setTransactionDetailsError(token ? "" : t("feedback.unauthorized"));
     setTransactionDetailsLoading(Boolean(token));
     setTransactionDetailsRetryCount((current) => current + 1);
+  }
+
+  function openTransactionEdit(transaction: WalletTransaction) {
+    setFeedback(null);
+    setViewingTransaction(null);
+    setEditingTransaction(transaction);
   }
 
   function closeTransactionDetails() {
@@ -873,6 +915,16 @@ export function WalletsManagement() {
           type="button"
           variant="ghost"
           size="icon"
+          aria-label={t("actions.editNamed", { name })}
+          title={t("transactions.update")}
+          onClick={() => openTransactionEdit(transaction)}
+        >
+          <Pencil aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
           aria-label={t("actions.deleteNamed", { name })}
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={() => {
@@ -893,79 +945,76 @@ export function WalletsManagement() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <WalletIcon aria-hidden="true" className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
-          </div>
+      <header className="flex items-start gap-3">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <WalletIcon aria-hidden="true" className="size-5" />
         </div>
-        <div className="space-y-2 sm:text-end">
-          <div className="flex flex-wrap gap-2">
-            <label htmlFor="wallet-operation-wallet" className="sr-only">
-              {t("futureActions.walletLabel")}
-            </label>
-            <select
-              id="wallet-operation-wallet"
-              value={selectedOperationWallet?.id ?? ""}
-              onChange={(event) => setSelectedOperationWalletId(event.currentTarget.value)}
-              disabled={walletsLoading || wallets.length === 0 || isSubmitting}
-              aria-describedby="wallets-future-action-note"
-              className="h-10 min-w-48 rounded-md border border-input bg-background px-3 text-sm text-foreground"
-            >
-              {wallets.length === 0 && (
-                <option value="">{t("futureActions.noWallets")}</option>
-              )}
-              {wallets.map((wallet) => (
-                <option key={wallet.id} value={wallet.id}>
-                  {wallet.phoneNumber}
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!selectedOperationWallet || walletsLoading || isSubmitting}
-              aria-describedby="wallets-future-action-note"
-              title={t("futureActions.walletHint")}
-              onClick={() => startWalletOperation("deposit")}
-            >
-              {t("futureActions.deposit")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!selectedOperationWallet || walletsLoading || isSubmitting}
-              aria-describedby="wallets-future-action-note"
-              title={t("futureActions.walletHint")}
-              onClick={() => startWalletOperation("withdraw")}
-            >
-              {t("futureActions.withdraw")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!selectedOperationWallet || walletsLoading || isSubmitting}
-              aria-describedby="wallets-future-action-note"
-              title={t("futureActions.walletHint")}
-              onClick={() => startWalletOperation("transfer")}
-            >
-              <ArrowDownUp aria-hidden="true" className="me-2 size-4" />
-              {t("futureActions.transfer")}
-            </Button>
-          </div>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
+        </div>
+      </header>
+
+      <section aria-label={t("futureActions.label")} className="space-y-3">
+        <div className="space-y-2">
+          <label htmlFor="wallet-operation-wallet" className="text-sm font-medium">
+            {t("futureActions.walletLabel")}
+          </label>
+          <select
+            id="wallet-operation-wallet"
+            value={selectedOperationWallet?.id ?? ""}
+            onChange={(event) => setSelectedOperationWalletId(event.currentTarget.value)}
+            disabled={walletsLoading || wallets.length === 0 || isSubmitting}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground sm:max-w-sm"
+          >
+            {wallets.length === 0 && (
+              <option value="">{t("futureActions.noWallets")}</option>
+            )}
+            {wallets.map((wallet) => (
+              <option key={wallet.id} value={wallet.id}>
+                {wallet.phoneNumber}
+              </option>
+            ))}
+          </select>
           <p id="wallets-future-action-note" className="text-xs text-muted-foreground">
             {t("futureActions.walletHint")}
           </p>
         </div>
-      </header>
-
-      <section aria-label={t("summary.title")} className="grid gap-3 sm:grid-cols-2">
-        <SummaryCard label={t("summary.wallets")} value={walletDataUnavailable ? t("details.notAvailable") : formatNumber(walletResponse.meta.totalDoc, locale)} />
-        <SummaryCard label={t("summary.walletTypes")} value={formatNumber(walletTypes.length, locale)} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-24 w-full flex-col gap-2 text-base"
+            disabled={!selectedOperationWallet || walletsLoading || isSubmitting}
+            aria-describedby="wallets-future-action-note"
+            onClick={() => startWalletOperation("deposit")}
+          >
+            <ArrowDownToLine aria-hidden="true" className="size-5" />
+            {t("futureActions.deposit")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-24 w-full flex-col gap-2 text-base"
+            disabled={!selectedOperationWallet || walletsLoading || isSubmitting}
+            aria-describedby="wallets-future-action-note"
+            onClick={() => startWalletOperation("withdraw")}
+          >
+            <ArrowUpFromLine aria-hidden="true" className="size-5" />
+            {t("futureActions.withdraw")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-24 w-full flex-col gap-2 text-base"
+            disabled={!selectedOperationWallet || walletsLoading || isSubmitting}
+            aria-describedby="wallets-future-action-note"
+            onClick={() => startWalletOperation("transfer")}
+          >
+            <ArrowDownUp aria-hidden="true" className="size-5" />
+            {t("futureActions.transfer")}
+          </Button>
+        </div>
       </section>
 
       <div role="tablist" aria-label={t("sections.label")} className="flex gap-1 overflow-x-auto border-b border-border">
@@ -1008,7 +1057,11 @@ export function WalletsManagement() {
 
       {feedback && !(
         feedback.kind === "error" &&
-        (walletFormOpen || typeFormOpen || Boolean(deleteTarget) || Boolean(deletingTransaction))
+        (walletFormOpen ||
+          typeFormOpen ||
+          Boolean(deleteTarget) ||
+          Boolean(deletingTransaction) ||
+          Boolean(editingTransaction))
       ) && (
         <p
           role={feedback.kind === "error" ? "alert" : "status"}
@@ -1043,15 +1096,6 @@ export function WalletsManagement() {
                   <select value={typeFilter} onChange={(event) => { setTypeFilter(event.currentTarget.value); setPage(1); }} className="min-w-24 bg-transparent py-2 text-sm outline-none">
                     <option value="all">{t("filter.allTypes")}</option>
                     {walletTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-                  </select>
-                </label>
-                <label className="flex min-h-10 items-center gap-2 rounded-lg border border-input bg-background px-3">
-                  <span className="shrink-0 text-sm text-muted-foreground">{t("sort.label")}</span>
-                  <select value={sortOrder} onChange={(event) => setSortOrder(event.currentTarget.value as SortOrder)} className="min-w-32 bg-transparent py-2 text-sm outline-none">
-                    <option value="phone-asc">{t("sort.phoneAsc")}</option>
-                    <option value="phone-desc">{t("sort.phoneDesc")}</option>
-                    <option value="balance-asc">{t("sort.balanceAsc")}</option>
-                    <option value="balance-desc">{t("sort.balanceDesc")}</option>
                   </select>
                 </label>
                 <Button
@@ -1096,7 +1140,11 @@ export function WalletsManagement() {
                       {walletPage.map((wallet) => (
                         <tr key={wallet.id} className="transition-colors hover:bg-muted/30">
                           <th scope="row" dir="auto" data-column-align="center" className="px-5 py-4 font-medium">{wallet.phoneNumber}</th>
-                          <td className="px-5 py-4 text-muted-foreground">{typeNames.get(wallet.typeId) ?? wallet.type?.name ?? t("unknownType")}</td>
+                          <td className="px-5 py-4 text-muted-foreground">
+                            <CategoryBadge>
+                              {typeNames.get(wallet.typeId) ?? wallet.type?.name ?? t("unknownType")}
+                            </CategoryBadge>
+                          </td>
                           <td data-column-align="center" className="px-5 py-4 tabular-nums">{formatCurrency(wallet.money_amount, locale)}</td>
                           <td data-column-align="actions" className="px-4 py-3">{walletActions(wallet)}</td>
                         </tr>
@@ -1112,7 +1160,7 @@ export function WalletsManagement() {
                         {walletActions(wallet)}
                       </div>
                       <dl className="mt-3 space-y-2 text-sm">
-                        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("table.type")}</dt><dd>{typeNames.get(wallet.typeId) ?? wallet.type?.name ?? t("unknownType")}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("table.type")}</dt><dd><CategoryBadge>{typeNames.get(wallet.typeId) ?? wallet.type?.name ?? t("unknownType")}</CategoryBadge></dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("table.balance")}</dt><dd>{formatCurrency(wallet.money_amount, locale)}</dd></div>
                       </dl>
                     </article>
@@ -1202,7 +1250,6 @@ export function WalletsManagement() {
                         <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">{t("typeTable.capacity")}</th>
                         <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">{t("typeTable.daily")}</th>
                         <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">{t("typeTable.monthly")}</th>
-                        <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">{t("typeTable.walletCount")}</th>
                         <th scope="col" data-column-align="actions" className="px-4 py-3.5 font-medium">{t("table.actions")}</th>
                       </tr>
                     </thead>
@@ -1213,7 +1260,6 @@ export function WalletsManagement() {
                           <td data-column-align="center" className="px-5 py-4">{formatCurrency(type.capacity, locale)}</td>
                           <td data-column-align="center" className="px-5 py-4">{formatCurrency(type.daily, locale)}</td>
                           <td data-column-align="center" className="px-5 py-4">{formatCurrency(type.monthly, locale)}</td>
-                          <td data-column-align="center" className="px-5 py-4">{formatNumber(wallets.filter((wallet) => wallet.typeId === type.id).length, locale)}</td>
                           <td data-column-align="actions" className="px-4 py-3">{walletTypeActions(type)}</td>
                         </tr>
                       ))}
@@ -1256,8 +1302,57 @@ export function WalletsManagement() {
                     {transactionTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
                   </select>
                 </label>
-                {transactionType !== "all" && (
-                  <Button type="button" variant="ghost" onClick={() => { setTransactionType("all"); setPage(1); }}>
+                <label className="flex min-h-10 items-center gap-2 rounded-lg border border-input bg-background px-3">
+                  <span className="shrink-0 text-sm text-muted-foreground">{t("transactions.dateFrom")}</span>
+                  <Input
+                    type="date"
+                    value={transactionDateFrom}
+                    onChange={(event) => {
+                      setTransactionDateFrom(event.currentTarget.value);
+                      setPage(1);
+                    }}
+                    aria-label={t("transactions.dateFrom")}
+                    className="min-w-0 border-0 px-0 shadow-none"
+                  />
+                </label>
+                <label className="flex min-h-10 items-center gap-2 rounded-lg border border-input bg-background px-3">
+                  <span className="shrink-0 text-sm text-muted-foreground">{t("transactions.dateTo")}</span>
+                  <Input
+                    type="date"
+                    value={transactionDateTo}
+                    onChange={(event) => {
+                      setTransactionDateTo(event.currentTarget.value);
+                      setPage(1);
+                    }}
+                    aria-label={t("transactions.dateTo")}
+                    className="min-w-0 border-0 px-0 shadow-none"
+                  />
+                </label>
+                <label className="flex min-h-10 items-center gap-2 rounded-lg border border-input bg-background px-3">
+                  <span className="shrink-0 text-sm text-muted-foreground">{t("transactions.phone")}</span>
+                  <Input
+                    type="search"
+                    value={transactionPhoneNumber}
+                    onChange={(event) => {
+                      setTransactionPhoneNumber(event.currentTarget.value);
+                      setPage(1);
+                    }}
+                    aria-label={t("transactions.phone")}
+                    placeholder={t("transactions.phonePlaceholder")}
+                    className="min-w-28 border-0 px-0 shadow-none"
+                  />
+                </label>
+                {(transactionType !== "all" ||
+                  transactionDateFrom ||
+                  transactionDateTo ||
+                  transactionPhoneNumber) && (
+                  <Button type="button" variant="ghost" onClick={() => {
+                    setTransactionType("all");
+                    setTransactionDateFrom("");
+                    setTransactionDateTo("");
+                    setTransactionPhoneNumber("");
+                    setPage(1);
+                  }}>
                     {t("actions.clearFilters")}
                   </Button>
                 )}
@@ -1282,11 +1377,10 @@ export function WalletsManagement() {
             ) : transactionPage.length ? (
               <>
                 <CardContent className="hidden overflow-x-auto p-0 md:block">
-                  <table className="w-full min-w-[1040px] text-start text-sm">
+                  <table className="w-full min-w-[900px] text-start text-sm">
                     <thead className="bg-muted/40">
                       <tr className="border-b border-border">
                         <th scope="col" className="px-5 py-3.5 text-start font-medium">{t("transactions.date")}</th>
-                        <th scope="col" className="px-5 py-3.5 text-start font-medium">{t("transactions.wallet")}</th>
                         <th scope="col" className="px-5 py-3.5 text-start font-medium">{t("transactions.type")}</th>
                         <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">{t("transactions.phone")}</th>
                         <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">{t("transactions.amount")}</th>
@@ -1298,8 +1392,7 @@ export function WalletsManagement() {
                       {transactionPage.map((transaction) => (
                         <tr key={transaction.id}>
                           <td className="px-5 py-4 text-muted-foreground">{formatDate(transaction.timestamp, locale, { dateStyle: "medium", timeStyle: "short" })}</td>
-                          <td className="px-5 py-4">{transaction.walletId || t("details.notAvailable")}</td>
-                          <td className="px-5 py-4">{transaction.transactionType}</td>
+                          <td className="px-5 py-4"><CategoryBadge>{transaction.transactionType}</CategoryBadge></td>
                           <td dir="auto" data-column-align="center" className="px-5 py-4">{transaction.phoneNumber || t("details.notAvailable")}</td>
                           <td data-column-align="center" className="px-5 py-4">{formatCurrency(transaction.moneyAmount, locale)}</td>
                           <td data-column-align="center" className="px-5 py-4">{formatCurrency(transaction.transaction_fee, locale)}</td>
@@ -1313,12 +1406,11 @@ export function WalletsManagement() {
                   {transactionPage.map((transaction) => (
                     <article key={transaction.id} className="rounded-lg border border-border p-4">
                       <div className="flex justify-between gap-3">
-                        <span className="font-medium">{transaction.transactionType}</span>
+                        <CategoryBadge>{transaction.transactionType}</CategoryBadge>
                         <span>{formatCurrency(transaction.moneyAmount, locale)}</span>
                       </div>
                       <dl className="mt-3 space-y-2 text-sm">
                         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("transactions.date")}</dt><dd>{formatDate(transaction.timestamp, locale, { dateStyle: "medium" })}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("transactions.wallet")}</dt><dd>{transaction.walletId || t("details.notAvailable")}</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("transactions.phone")}</dt><dd dir="auto">{transaction.phoneNumber || t("details.notAvailable")}</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("transactions.fee")}</dt><dd>{formatCurrency(transaction.transaction_fee, locale)}</dd></div>
                       </dl>
@@ -1427,6 +1519,16 @@ export function WalletsManagement() {
         error={transactionDetailsError}
         onRetry={retryTransactionDetails}
         onClose={closeTransactionDetails}
+      />
+      <WalletTransactionFormSheet
+        key={editingTransaction?.id ?? "transaction-edit-closed"}
+        transaction={editingTransaction}
+        isSubmitting={isSubmitting}
+        error={feedback?.kind === "error" ? feedback.message : ""}
+        onClose={() => {
+          if (!isSubmitting) setEditingTransaction(null);
+        }}
+        onSubmit={handleTransactionUpdate}
       />
       <WalletTransactionDeleteSheet
         transaction={deletingTransaction}

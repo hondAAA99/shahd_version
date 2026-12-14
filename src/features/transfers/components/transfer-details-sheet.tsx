@@ -16,7 +16,7 @@ import type { TransferItem } from "../types/transfer";
 
 type TransferDetailsSheetProps = {
   transfer: TransferItem | null;
-  branchName: string;
+  destinationName: string;
   canEdit: boolean;
   canDelete: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,7 +26,7 @@ type TransferDetailsSheetProps = {
 
 export function TransferDetailsSheet({
   transfer,
-  branchName,
+  destinationName,
   canEdit,
   canDelete,
   onOpenChange,
@@ -76,7 +76,7 @@ export function TransferDetailsSheet({
               <SheetDescription>{t("details.description")}</SheetDescription>
             </SheetHeader>
             <dl className="grid gap-5 p-6">
-              <Detail label={t("table.branch")} value={branchName} />
+              <Detail label={t("table.destination")} value={destinationName} />
               <Detail
                 label={t("table.product")}
                 value={
@@ -84,8 +84,12 @@ export function TransferDetailsSheet({
                 }
               />
               <Detail
-                label={t("details.branchId")}
-                value={transfer.branchId?._id ?? t("details.notAvailable")}
+                label={t("details.destinationId")}
+                value={
+                  (transfer.targetType === "inventory"
+                    ? transfer.inventoryId?._id
+                    : transfer.branchId?._id) ?? t("details.notAvailable")
+                }
                 direction="ltr"
               />
               <Detail

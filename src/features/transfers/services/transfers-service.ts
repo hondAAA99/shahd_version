@@ -3,7 +3,9 @@ import type {
   CreateTransferDto,
   TransferItem,
   TransferPage,
+  TransferBranchReference,
   TransferProductReference,
+  TransferTargetType,
   UpdateTransferDto,
 } from "../types/transfer";
 
@@ -16,16 +18,56 @@ type PaginationMeta = {
 
 type TransferListApiResponse = {
   meta: PaginationMeta;
-  data: TransferItem[];
+  data: TransferApiItem[];
 };
+
+type TransferApiTargetReference = {
+  _id: string;
+  name?: string;
+};
+
+type TransferApiItem = Omit<
+  TransferItem,
+  "branchId" | "inventoryId" | "targetType"
+> & {
+  branchId?: TransferBranchReference | null;
+  inventoryId?: TransferApiTargetReference | null;
+  targetId?: string | TransferApiTargetReference | null;
+  targetType?: TransferTargetType;
+};
+
+function mapTransfer(item: TransferApiItem): TransferItem {
+  const { targetId, targetType, ...transfer } = item;
+  const targetReference =
+    typeof targetId === "string" ? { _id: targetId } : targetId;
+  const branchId =
+    transfer.branchId ??
+    (targetType === "branch" && targetReference ? targetReference : null);
+  const inventoryId =
+    transfer.inventoryId ??
+    (targetType === "inventory" && targetReference ? targetReference : null);
+
+  return {
+    ...transfer,
+    branchId,
+    inventoryId,
+    targetType:
+      targetType ??
+      (branchId ? "branch" : inventoryId ? "inventory" : null),
+  };
+}
 
 export async function listTransfers(
   token: string,
   params: {
     page: number;
     limit: number;
-    branchId?: string;
+    targetType?: TransferTargetType | "";
+    targetId?: string;
+    sourceId?: string;
     productId?: string;
+    DateFrom?: string;
+    DateTo?: string;
   },
 ): Promise<TransferPage> {
   const response = await apiClient.get<TransferListApiResponse>(
@@ -35,18 +77,20 @@ export async function listTransfers(
       params: {
         page: params.page,
         limit: params.limit,
-        ...(params.branchId && params.branchId !== "all"
-          ? { branchId: params.branchId }
-          : {}),
+        ...(params.targetType ? { targetType: params.targetType } : {}),
+        ...(params.targetId ? { targetId: params.targetId } : {}),
+        ...(params.sourceId ? { sourceId: params.sourceId } : {}),
         ...(params.productId && params.productId !== "all"
           ? { productId: params.productId }
           : {}),
+        ...(params.DateFrom ? { DateFrom: params.DateFrom } : {}),
+        ...(params.DateTo ? { DateTo: params.DateTo } : {}),
       },
     },
   );
 
   return {
-    items: response.data,
+    items: response.data.map(mapTransfer),
     page: response.meta.currentPage,
     pageSize: response.meta.limit,
     totalItems: response.meta.totalDoc,
@@ -78,7 +122,11 @@ export async function getTransfer(
   token: string,
   id: string,
 ): Promise<TransferItem> {
-  return apiClient.get<TransferItem>(`/inventory/transfers/${id}`, { token });
+  const response = await apiClient.get<TransferApiItem>(
+    `/inventory/transfers/${id}`,
+    { token },
+  );
+  return mapTransfer(response);
 }
 
 export async function createTransfer(
@@ -86,8 +134,12 @@ export async function createTransfer(
   request: CreateTransferDto,
 ): Promise<{ message: string }> {
   return apiClient.post<{ message: string }>(
-    "/inventory/transfers",
-    request,
+    `/inventory/${request.sourceInventoryId}/transfers/${request.targetType}`,
+    {
+      productId: request.productId,
+      target: request.targetId,
+      quantity: request.quantity,
+    },
     { token },
   );
 }

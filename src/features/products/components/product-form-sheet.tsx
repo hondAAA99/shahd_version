@@ -61,7 +61,8 @@ export function ProductFormSheet({
     if (
       product &&
       normalizedName === product.productName.trim() &&
-      productType === (product.productType?._id ?? "")
+      productType === (product.productType?._id ?? "") &&
+      normalizedSerialNumber === product.serialNumber.trim()
     ) {
       setError(t("form.validation.noChanges"));
       return;
@@ -159,7 +160,6 @@ export function ProductFormSheet({
                   setSerialNumber(event.currentTarget.value);
                   if (error) setError("");
                 }}
-                readOnly={Boolean(product)}
                 aria-invalid={Boolean(error)}
                 aria-required="true"
                 placeholder={t("form.serialNumberPlaceholder")}

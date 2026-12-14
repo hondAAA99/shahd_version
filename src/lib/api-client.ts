@@ -1,4 +1,4 @@
-import { AUTH_SESSION_REJECTED_EVENT } from "@/features/auth/services/auth-session-events";
+import { AUTHORIZATION_DENIED_EVENT } from "@/features/auth/services/auth-session-events";
 
 export class ApiConfigurationError extends Error {
   constructor(message = "Missing or invalid API configuration.") {
@@ -23,6 +23,7 @@ export type ApiRequestOptions = Omit<RequestInit, "body"> & {
   params?: Record<string, string | number | boolean | undefined>;
   token?: string | null;
   skipAuth?: boolean;
+  skipAuthorizationRedirect?: boolean;
   preserveSessionOnUnauthorized?: boolean;
   body?: unknown;
 };
@@ -77,6 +78,7 @@ export async function requestJson<T>(
     params,
     token,
     skipAuth = false,
+    skipAuthorizationRedirect = false,
     preserveSessionOnUnauthorized = false,
     headers,
     body,
@@ -127,16 +129,23 @@ export async function requestJson<T>(
         ? payload.message
         : `Request failed with status ${response.status}.`;
 
-    if (response.status === 401) {
+    if (response.status === 401 || response.status === 403) {
       if (
         !skipAuth &&
-        !preserveSessionOnUnauthorized &&
-        token &&
+        !skipAuthorizationRedirect &&
+        (response.status !== 401 || !preserveSessionOnUnauthorized) &&
         typeof window !== "undefined"
       ) {
-        window.dispatchEvent(new Event(AUTH_SESSION_REJECTED_EVENT));
+        window.dispatchEvent(new Event(AUTHORIZATION_DENIED_EVENT));
       }
-      throw new ApiClientError("Unauthorized. Please sign in again.", 401, payload);
+
+      if (response.status === 401) {
+        throw new ApiClientError(
+          "Unauthorized. Please sign in again.",
+          401,
+          payload,
+        );
+      }
     }
 
     throw new ApiClientError(message, response.status, payload);

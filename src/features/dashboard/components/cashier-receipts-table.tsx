@@ -1,12 +1,18 @@
 "use client";
 
-import { Eye, Printer, ReceiptText } from "lucide-react";
+import { Ban, Check, Eye, Printer, ReceiptText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import type { BranchSalesman } from "@/features/employees/types/employee";
+import { CategoryBadge, StatusBadge } from "@/components/ui/list-value-badge";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
-import type { CashierReceipt } from "../types/cashier-dashboard";
+import type {
+  CashierReceipt,
+  CashierReceiptFilters,
+} from "../types/cashier-dashboard";
 import {
   getReceiptPaymentTranslationKey,
   getReceiptStatusTranslationKey,
@@ -20,9 +26,20 @@ type CashierReceiptsTableProps = {
   loadState: "loading" | "ready" | "error";
   error: string;
   printingReceiptId: string | null;
+  confirmingReceiptId: string | null;
+  cancelingReceiptId: string | null;
+  filterValues: CashierReceiptFilters;
+  employees: BranchSalesman[];
+  employeeLoadState: "loading" | "ready" | "error";
+  employeeLoadError: string;
   locale: Locale;
   onView: (receipt: CashierReceipt) => void;
   onPrint: (receipt: CashierReceipt) => void;
+  onConfirm: (receipt: CashierReceipt) => void;
+  onCancel: (receipt: CashierReceipt) => void;
+  onFiltersChange: (filters: CashierReceiptFilters) => void;
+  onClearFilters: () => void;
+  onRetryEmployees: () => void;
   onRetry: () => void;
   onPageChange: (page: number) => void;
 };
@@ -35,14 +52,35 @@ export function CashierReceiptsTable({
   loadState,
   error,
   printingReceiptId,
+  confirmingReceiptId,
+  cancelingReceiptId,
+  filterValues,
+  employees,
+  employeeLoadState,
+  employeeLoadError,
   locale,
   onView,
   onPrint,
+  onConfirm,
+  onCancel,
+  onFiltersChange,
+  onClearFilters,
+  onRetryEmployees,
   onRetry,
   onPageChange,
 }: CashierReceiptsTableProps) {
   const t = useTranslations("cashierDashboard");
   const unavailable = t("receipts.notAvailable");
+  const hasFilters = Object.values(filterValues).some(
+    (value) => value.trim().length > 0,
+  );
+
+  function updateFilter<K extends keyof CashierReceiptFilters>(
+    key: K,
+    value: CashierReceiptFilters[K],
+  ) {
+    onFiltersChange({ ...filterValues, [key]: value });
+  }
 
   return (
     <Card className="gap-0 overflow-hidden p-0">
@@ -57,6 +95,132 @@ export function CashierReceiptsTable({
           </span>
         </div>
       </CardHeader>
+
+      <div className="grid gap-3 border-b border-border p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="space-y-2">
+          <label htmlFor="cashier-receipt-number-filter" className="text-sm font-medium">
+            {t("receipts.filters.receiptNumber")}
+          </label>
+          <Input
+            id="cashier-receipt-number-filter"
+            type="search"
+            value={filterValues.receiptNumber}
+            placeholder={t("receipts.filters.receiptNumberPlaceholder")}
+            onChange={(event) =>
+              updateFilter("receiptNumber", event.currentTarget.value)
+            }
+          />
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="cashier-receipt-date-from-filter" className="text-sm font-medium">
+            {t("receipts.filters.dateFrom")}
+          </label>
+          <Input
+            id="cashier-receipt-date-from-filter"
+            type="date"
+            max={filterValues.dateTo || undefined}
+            value={filterValues.dateFrom}
+            onChange={(event) => updateFilter("dateFrom", event.currentTarget.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="cashier-receipt-date-to-filter" className="text-sm font-medium">
+            {t("receipts.filters.dateTo")}
+          </label>
+          <Input
+            id="cashier-receipt-date-to-filter"
+            type="date"
+            min={filterValues.dateFrom || undefined}
+            value={filterValues.dateTo}
+            onChange={(event) => updateFilter("dateTo", event.currentTarget.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="cashier-receipt-status-filter" className="text-sm font-medium">
+            {t("receipts.filters.status")}
+          </label>
+          <select
+            id="cashier-receipt-status-filter"
+            value={filterValues.status}
+            onChange={(event) => updateFilter("status", event.currentTarget.value)}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+          >
+            <option value="">{t("receipts.filters.allStatuses")}</option>
+            <option value="pending">{t("statuses.pending")}</option>
+            <option value="paid">{t("statuses.paid")}</option>
+            <option value="canceled">{t("statuses.canceled")}</option>
+          </select>
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="cashier-receipt-payment-filter" className="text-sm font-medium">
+            {t("receipts.filters.paymentMethod")}
+          </label>
+          <select
+            id="cashier-receipt-payment-filter"
+            value={filterValues.paymentMethod}
+            onChange={(event) =>
+              updateFilter("paymentMethod", event.currentTarget.value)
+            }
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+          >
+            <option value="">{t("receipts.filters.allPaymentMethods")}</option>
+            <option value="CASH">{t("paymentMethods.cash")}</option>
+            <option value="E-PAYMENT">{t("paymentMethods.ePayment")}</option>
+          </select>
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="cashier-receipt-employee-filter" className="text-sm font-medium">
+            {t("receipts.filters.employee")}
+          </label>
+          <select
+            id="cashier-receipt-employee-filter"
+            value={filterValues.employeeId}
+            disabled={employeeLoadState !== "ready"}
+            onChange={(event) =>
+              updateFilter("employeeId", event.currentTarget.value)
+            }
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+          >
+            <option value="">{t("receipts.filters.allEmployees")}</option>
+            {employees.map((employee) => (
+              <option key={employee._id} value={employee._id}>
+                {employee.name}
+              </option>
+            ))}
+          </select>
+          {employeeLoadState === "loading" && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("receipts.filters.employeesLoading")}
+            </p>
+          )}
+          {employeeLoadState === "error" && (
+            <div className="flex items-center justify-between gap-2">
+              <p role="alert" className="text-xs text-destructive">
+                {employeeLoadError}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRetryEmployees}
+              >
+                {t("actions.retry")}
+              </Button>
+            </div>
+          )}
+        </div>
+        {hasFilters && (
+          <div className="flex items-end sm:col-span-2 lg:col-span-3 xl:col-span-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClearFilters}
+            >
+              {t("receipts.filters.clear")}
+            </Button>
+          </div>
+        )}
+      </div>
 
       {loadState === "loading" ? (
         <div className="flex min-h-56 items-center justify-center px-6 py-10">
@@ -76,28 +240,28 @@ export function CashierReceiptsTable({
       ) : receipts.length > 0 ? (
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-          <table className="min-w-[850px] w-full table-fixed text-start text-sm">
+          <table className="min-w-[1000px] w-full table-fixed text-start text-sm">
             <thead className="bg-muted/40">
               <tr className="border-b border-border">
-                <th scope="col" data-column-align="center" className="w-[18%] px-5 py-3.5 font-medium">
+                <th scope="col" data-column-align="center" className="w-[16%] px-5 py-3.5 font-medium">
                   {t("receipts.reference")}
                 </th>
                 <th scope="col" data-column-align="center" className="w-[12%] px-5 py-3.5 font-medium">
                   {t("receipts.time")}
                 </th>
-                <th scope="col" data-column-align="center" className="w-[16%] px-5 py-3.5 font-medium">
+                <th scope="col" data-column-align="center" className="w-[13%] px-5 py-3.5 font-medium">
                   {t("receipts.amount")}
                 </th>
-                <th scope="col" className="w-[14%] px-5 py-3.5 text-start font-medium">
+                <th scope="col" className="w-[12%] px-5 py-3.5 text-start font-medium">
                   {t("receipts.paymentMethod")}
                 </th>
-                <th scope="col" className="w-[14%] px-5 py-3.5 text-start font-medium">
+                <th scope="col" className="w-[12%] px-5 py-3.5 text-start font-medium">
                   {t("receipts.status")}
                 </th>
-                <th scope="col" className="w-[18%] px-5 py-3.5 text-start font-medium">
+                <th scope="col" className="w-[14%] px-5 py-3.5 text-start font-medium">
                   {t("receipts.employee")}
                 </th>
-                <th scope="col" data-column-align="actions" className="w-[12%] px-3 py-3.5 font-medium">
+                <th scope="col" data-column-align="actions" className="w-[21%] px-3 py-3.5 font-medium">
                   {t("receipts.actions")}
                 </th>
               </tr>
@@ -121,34 +285,66 @@ export function CashierReceiptsTable({
                     {formatCurrency(receipt.totalAmount, locale)}
                   </td>
                   <td className="px-5 py-4">
-                    {(() => {
+                    <CategoryBadge>
+                      {(() => {
                       const key = getReceiptPaymentTranslationKey(
                         receipt.paymentMethod,
                       );
                       return key ? t(key) : receipt.paymentMethod;
-                    })()}
+                      })()}
+                    </CategoryBadge>
                   </td>
                   <td className="px-5 py-4">
-                    <span
-                      className={
-                        receipt.status === "completed"
-                          ? "inline-flex rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success"
-                          : "inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
-                      }
-                    >
+                    <StatusBadge status={receipt.status}>
                       {(() => {
                         const key = getReceiptStatusTranslationKey(
                           receipt.status,
                         );
                         return key ? t(key) : receipt.status;
                       })()}
-                    </span>
+                    </StatusBadge>
                   </td>
                   <td className="px-5 py-4">
-                    {receipt.employeeId ?? receipt.salesmanName ?? unavailable}
+                    {receipt.salesmanName ?? unavailable}
                   </td>
                   <td data-column-align="actions" className="px-2 py-3">
                     <div className="flex justify-end">
+                      {receipt.status === "pending" && !receipt.confirmed && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("receipts.confirmNamed", {
+                              reference: receipt.referenceNumber,
+                            })}
+                            title={t("receipts.confirm")}
+                            disabled={
+                              confirmingReceiptId !== null ||
+                              cancelingReceiptId !== null
+                            }
+                            onClick={() => onConfirm(receipt)}
+                          >
+                            <Check aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("receipts.cancelNamed", {
+                              reference: receipt.referenceNumber,
+                            })}
+                            title={t("receipts.cancel")}
+                            disabled={
+                              confirmingReceiptId !== null ||
+                              cancelingReceiptId !== null
+                            }
+                            onClick={() => onCancel(receipt)}
+                          >
+                            <Ban aria-hidden="true" />
+                          </Button>
+                        </>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"

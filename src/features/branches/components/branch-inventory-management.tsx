@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { StatusBadge } from '@/components/ui/list-value-badge'
 import {
   Sheet,
   SheetContent,
@@ -21,7 +22,6 @@ import { formatNumber } from '@/lib/format'
 import { listBranchesFromApi } from '../services/branches-api-service'
 import {
   deleteBranchInventoryItem,
-  getBranchInventoryItem,
   listBranchInventory,
   searchBranchInventoryBySerialNumber,
   updateBranchInventoryItem,
@@ -35,14 +35,29 @@ import {
   type BranchStockStatus,
 } from '../types/branch-inventory'
 import { BranchStockTransferHistory } from './branch-stock-transfer-history'
-const pageSizes = [5, 10, 20] as const
+const pageSizes = [50] as const
+
+function getBranchId(record: BranchInventoryRecord): string | undefined {
+  return typeof record.branchId === 'string'
+    ? record.branchId
+    : record.branchId?._id
+}
+
+function getBranchName(
+  record: BranchInventoryRecord,
+  fallback: string,
+): string {
+  return typeof record.branchId === 'string'
+    ? record.branchId
+    : record.branchId?.name ?? fallback
+}
 
 export function BranchInventoryManagement() {
   const t = useTranslations('branchInventory')
   const branchT = useTranslations('branchManagement')
   const locale = useLocale() === 'ar' ? 'ar' : 'en'
   const router = useRouter()
-  const { token, user, logout } = useAuth()
+  const { token, user } = useAuth()
   const isAdmin = user?.role === 'admin'
   const canManage = Boolean(isAdmin)
   const [branches, setBranches] = useState<Branch[]>([])
@@ -61,12 +76,12 @@ export function BranchInventoryManagement() {
   const [inventory, setInventory] = useState<BranchInventoryPage>({
     items: [],
     page: 1,
-    pageSize: 5,
+    pageSize: 50,
     totalItems: 0,
     totalPages: 0,
   })
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(5)
+  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(50)
   const [viewingRecord, setViewingRecord] =
     useState<BranchInventoryRecord | null>(null)
   const [editingRecord, setEditingRecord] =
@@ -81,7 +96,6 @@ export function BranchInventoryManagement() {
   const [isLoading, setIsLoading] = useState(true)
   const [isBranchesLoading, setIsBranchesLoading] = useState(Boolean(isAdmin))
   const [branchesLoadFailed, setBranchesLoadFailed] = useState(false)
-  const [isDetailLoading, setIsDetailLoading] = useState(false)
 
   const handleApiError = useCallback(
     (caught: unknown, fallback: string) => {
@@ -91,11 +105,9 @@ export function BranchInventoryManagement() {
           : fallback,
       )
       if (caught instanceof ApiClientError && caught.status === 401) {
-        logout()
-        router.replace('/login')
-      }
+        router.replace("/access-denied");}
     },
-    [logout, router, t],
+    [router, t],
   )
 
   const loadBranchOptions = useCallback(async () => {
@@ -149,9 +161,11 @@ export function BranchInventoryManagement() {
       }
 
       const requestedBranchId = isAdmin
-        ? branches.find(branch => branch._id === nextBranchId)?._id
+        ? nextBranchId
+          ? branches.find(branch => branch._id === nextBranchId)?._id
+          : undefined
         : user?.branchId
-      if (!requestedBranchId || requestedBranchId === 'admin') {
+      if ((!requestedBranchId && !isAdmin) || requestedBranchId === 'admin') {
         setInventory({
           items: [],
           page: 1,
@@ -170,7 +184,7 @@ export function BranchInventoryManagement() {
         const result = await listBranchInventory(token, {
           page: nextPage,
           limit: nextPageSize,
-          branchId: requestedBranchId,
+          ...(requestedBranchId ? { branchId: requestedBranchId } : {}),
           ...(nextStatus !== 'all' ? { status: nextStatus } : {}),
         })
         setInventory(result)
@@ -219,7 +233,10 @@ export function BranchInventoryManagement() {
     setSearchResult(null)
     const timeout = window.setTimeout(() => {
       setIsSearching(true)
-      void searchBranchInventoryBySerialNumber(token, serialNumber)
+      const branchId = isAdmin
+        ? selectedBranchId || undefined
+        : user?.branchId
+      void searchBranchInventoryBySerialNumber(token, serialNumber, branchId)
         .then(result => {
           if (!active) return
           if (!result) {
@@ -244,29 +261,9 @@ export function BranchInventoryManagement() {
     }
   }, [handleApiError, isAdmin, query, selectedBranchId, t, token, user?.branchId])
 
-  function loadInventoryDetail(record: BranchInventoryRecord) {
-    const branchId = isAdmin ? selectedBranchId : user?.branchId
-    const productId = record.productId
-    if (!token || !branchId || !productId) {
-      throw new Error(
-        'Branch inventory details require a branch ID and product ID.',
-      )
-    }
-
-    return getBranchInventoryItem(token, branchId, productId._id)
-  }
-
-  async function handleView(record: BranchInventoryRecord) {
-    if (!token) return
-    try {
-      setIsDetailLoading(true)
-      setError('')
-      setViewingRecord(await loadInventoryDetail(record))
-    } catch (caught) {
-      handleApiError(caught, t('feedback.detailsError'))
-    } finally {
-      setIsDetailLoading(false)
-    }
+  function handleView(record: BranchInventoryRecord) {
+    setError('')
+    setViewingRecord(record)
   }
 
   function openEdit(record: BranchInventoryRecord) {
@@ -278,6 +275,11 @@ export function BranchInventoryManagement() {
 
   async function saveQuantity() {
     if (!editingRecord || !token || !canManage) return
+    const branchId = getBranchId(editingRecord) ?? selectedBranchId
+    if (!branchId) {
+      setFormError(t('feedback.recordBranchUnavailable'))
+      return
+    }
     const parsedQuantity = Number(quantity)
     if (
       !quantity.trim() ||
@@ -289,13 +291,18 @@ export function BranchInventoryManagement() {
     }
 
     try {
-      await updateBranchInventoryItem(token, editingRecord._id, parsedQuantity)
+      await updateBranchInventoryItem(
+        token,
+        editingRecord._id,
+        branchId,
+        parsedQuantity,
+      )
       setFeedback(t('feedback.updated'))
       setEditingRecord(null)
       setFormError('')
       await loadInventory(page, pageSize, selectedBranchId)
       if (viewingRecord?._id === editingRecord._id) {
-        setViewingRecord(await loadInventoryDetail(editingRecord))
+        setViewingRecord({ ...editingRecord, branchQuantity: parsedQuantity })
       }
     } catch (caught) {
       handleApiError(caught, t('feedback.updateError'))
@@ -304,8 +311,13 @@ export function BranchInventoryManagement() {
 
   async function confirmDelete() {
     if (!deletingRecord || !token || !canManage) return
+    const branchId = getBranchId(deletingRecord) ?? selectedBranchId
+    if (!branchId) {
+      setError(t('feedback.recordBranchUnavailable'))
+      return
+    }
     try {
-      await deleteBranchInventoryItem(token, deletingRecord._id)
+      await deleteBranchInventoryItem(token, deletingRecord._id, branchId)
       setFeedback(t('feedback.deleted'))
       setDeletingRecord(null)
       setViewingRecord(null)
@@ -332,7 +344,7 @@ export function BranchInventoryManagement() {
     inventory.page * inventory.pageSize,
     inventory.totalItems,
   )
-  const sourceBranchId = isAdmin ? selectedBranchId : user?.branchId
+  const sourceBranchId = isAdmin ? undefined : user?.branchId
 
   if (section === 'transferHistory') {
     return (
@@ -347,18 +359,6 @@ export function BranchInventoryManagement() {
         <BranchInventorySections
           section={section}
           onChange={setSection}
-        />
-        <BranchSelector
-          isAdmin={isAdmin}
-          branches={branches}
-          selectedBranchId={selectedBranchId}
-          isLoading={isBranchesLoading}
-          loadFailed={branchesLoadFailed}
-          onChange={branchId => {
-            setSelectedBranchId(branchId)
-            setPage(1)
-          }}
-          onRetry={() => void loadBranchOptions()}
         />
         <BranchStockTransferHistory
           token={token}
@@ -387,19 +387,6 @@ export function BranchInventoryManagement() {
         section={section}
         onChange={setSection}
       />
-      <BranchSelector
-        isAdmin={isAdmin}
-        branches={branches}
-        selectedBranchId={selectedBranchId}
-        isLoading={isBranchesLoading}
-        loadFailed={branchesLoadFailed}
-        onChange={branchId => {
-          setSelectedBranchId(branchId)
-          setPage(1)
-        }}
-        onRetry={() => void loadBranchOptions()}
-      />
-
       {feedback && (
         <p role='status' className='text-sm text-success'>
           {feedback}
@@ -483,6 +470,18 @@ export function BranchInventoryManagement() {
                   ))}
                 </select>
               </label>
+              <BranchSelector
+                isAdmin={isAdmin}
+                branches={branches}
+                selectedBranchId={selectedBranchId}
+                isLoading={isBranchesLoading}
+                loadFailed={branchesLoadFailed}
+                onChange={branchId => {
+                  setSelectedBranchId(branchId)
+                  setPage(1)
+                }}
+                onRetry={() => void loadBranchOptions()}
+              />
             </div>
             {isSearching && (
               <p role='status' className='text-sm text-muted-foreground'>
@@ -497,26 +496,15 @@ export function BranchInventoryManagement() {
               })}
             </p>
           </div>
-          {isAdmin && branches.length === 0 ? (
-            <p
-              role='status'
-              className='px-6 py-10 text-center text-sm text-muted-foreground'
-            >
-              {t('filter.noBranchesAvailable')}
-            </p>
-          ) : isAdmin && !selectedBranchId ? (
-            <p
-              role='status'
-              className='px-6 py-10 text-center text-sm text-muted-foreground'
-            >
-              {t('filter.selectBranchPrompt')}
-            </p>
-          ) : filteredInventory.length ? (
+          {filteredInventory.length ? (
             <>
               <CardContent className='hidden p-0 sm:block'>
                 <table className='w-full text-start text-sm'>
                   <thead className='bg-muted/40'>
                     <tr className='border-b border-border'>
+                      <th className='px-5 py-3.5 text-start font-medium'>
+                        {t('table.branch')}
+                      </th>
                       <th className='px-5 py-3.5 text-start font-medium'>
                         {t('table.product')}
                       </th>
@@ -540,6 +528,9 @@ export function BranchInventoryManagement() {
                   <tbody className='divide-y divide-border'>
                     {filteredInventory.map(record => (
                       <tr key={record._id} className='hover:bg-muted/30'>
+                        <td className='px-5 py-4'>
+                          {getBranchName(record, t('details.notAvailable'))}
+                        </td>
                         <th className='px-5 py-4 text-start font-medium'>
                           {record.productId?.productName ??
                             t('details.notAvailable')}
@@ -595,6 +586,10 @@ export function BranchInventoryManagement() {
                       />
                     </div>
                     <dl className='mt-3 grid gap-2 text-sm'>
+                      <MobileDetail
+                        label={t('table.branch')}
+                        value={getBranchName(record, t('details.notAvailable'))}
+                      />
                       <MobileDetail
                         label={t('table.serialNumber')}
                         value={record.productId?.serialNumber ?? t('details.notAvailable')}
@@ -789,11 +784,6 @@ export function BranchInventoryManagement() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
-      {isDetailLoading && (
-        <p role='status' className='text-sm text-muted-foreground'>
-          {t('feedback.loadingDetails')}
-        </p>
-      )}
       {isBranchesLoading && (
         <p role='status' className='text-sm text-muted-foreground'>
           {branchT('states.loading')}
@@ -892,14 +882,10 @@ function BranchSelector({
           value={selectedBranchId}
           onChange={event => onChange(event.currentTarget.value)}
           aria-label={t('filter.branch')}
-          disabled={isLoading || loadFailed || branches.length === 0}
+          disabled={isLoading || loadFailed}
           className='min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none'
         >
-          <option value='' disabled>
-            {branches.length === 0
-              ? t('filter.noBranchesAvailable')
-              : t('filter.selectBranch')}
-          </option>
+          <option value=''>{t('filter.allBranches')}</option>
           {branches.map(branch => (
             <option key={branch._id} value={branch._id}>
               {branch.name}
@@ -922,14 +908,6 @@ function BranchStatusBadge({
   record: BranchInventoryRecord
 }) {
   const t = useTranslations('branchInventory')
-  const statusClassName: Record<BranchStockStatus, string> = {
-    'in-stock':
-      'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    'out-of-stock':
-      'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
-    concluding:
-      'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300',
-  }
 
   if (!record.status) {
     return (
@@ -940,11 +918,9 @@ function BranchStatusBadge({
   }
 
   return (
-    <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${statusClassName[record.status]}`}
-    >
+    <StatusBadge status={record.status}>
       {t(`status.${record.status}`)}
-    </span>
+    </StatusBadge>
   )
 }
 
@@ -1076,6 +1052,10 @@ function BranchInventoryDetailsSheet({
               <SheetDescription>{t('details.description')}</SheetDescription>
             </SheetHeader>
             <dl className='grid gap-5 p-6'>
+              <Detail
+                label={t('table.branch')}
+                value={getBranchName(record, t('details.notAvailable'))}
+              />
               <Detail
                 label={t('table.product')}
                 value={

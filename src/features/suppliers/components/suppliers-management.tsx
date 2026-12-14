@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, RefreshCw } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,12 +25,13 @@ import type {
   SupplierPage,
 } from "../types/supplier";
 import { DeleteSupplierSheet } from "./delete-supplier-sheet";
+import { SupplierFinancialRecordsManagement } from "./supplier-financial-records-management";
 import { SupplierDetailsSheet } from "./supplier-details-sheet";
 import { SupplierFormSheet } from "./supplier-form-sheet";
 import { SuppliersTable } from "./suppliers-table";
 
-const pageSizes = [5, 10, 20] as const;
-const initialPageSize = 5;
+const pageSizes = [50] as const;
+const initialPageSize = 50;
 
 type LoadState = "loading" | "ready" | "error";
 const noPermissions = {
@@ -47,10 +48,81 @@ function emptyPage(limit: number): SupplierPage {
   };
 }
 
+type SuppliersSection = "suppliers" | "transactions";
+
 export function SuppliersManagement() {
+  const locale = useLocale();
+  const t = useTranslations("suppliers");
+  const [section, setSection] = useState<SuppliersSection>("suppliers");
+  const sections: SuppliersSection[] = ["suppliers", "transactions"];
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <div
+        role="tablist"
+        aria-label={t("sections.label")}
+        className="flex gap-1 overflow-x-auto border-b border-border"
+      >
+        {sections.map((key, index) => (
+          <button
+            key={key}
+            id={`suppliers-tab-${key}`}
+            type="button"
+            role="tab"
+            aria-selected={section === key}
+            aria-controls={`suppliers-panel-${key}`}
+            onClick={() => setSection(key)}
+            onKeyDown={(event) => {
+              const isNextKey =
+                event.key === (locale === "ar" ? "ArrowLeft" : "ArrowRight");
+              const isPreviousKey =
+                event.key === (locale === "ar" ? "ArrowRight" : "ArrowLeft");
+              const nextIndex = isNextKey
+                ? (index + 1) % sections.length
+                : isPreviousKey
+                  ? (index - 1 + sections.length) % sections.length
+                  : event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? sections.length - 1
+                      : null;
+              if (nextIndex !== null) {
+                event.preventDefault();
+                setSection(sections[nextIndex]);
+                event.currentTarget.parentElement
+                  ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
+                  ?.focus();
+              }
+            }}
+            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+              section === key
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t(`sections.${key}`)}
+          </button>
+        ))}
+      </div>
+      <section
+        role="tabpanel"
+        id={`suppliers-panel-${section}`}
+        aria-labelledby={`suppliers-tab-${section}`}
+        tabIndex={0}
+      >
+        {section === "suppliers" ? <SupplierDirectoryManagement /> : null}
+        {section === "transactions" ? (
+          <SupplierFinancialRecordsManagement kind="transactions" />
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
+function SupplierDirectoryManagement() {
   const t = useTranslations("suppliers");
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const role: SupplierRole | null =
     user?.role === "admin" || user?.role === "inventory-man"
       ? user.role
@@ -87,11 +159,10 @@ export function SuppliersManagement() {
             : fallback,
       );
       if (unauthorized) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   const loadSuppliers = useCallback(

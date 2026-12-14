@@ -23,6 +23,8 @@ export type CashierReceipt = {
   paymentMethod: ReceiptPaymentMethod;
   status: ReceiptSaleStatus;
   salesmanName?: string;
+  clientName?: string;
+  clientPhoneNumber?: string;
   employeeId?: string;
   clientId?: string;
   branchId?: string;
@@ -40,6 +42,15 @@ export type CashierReceipt = {
     unitPrice: number;
     lineTotal: number;
   }>;
+};
+
+export type CashierReceiptFilters = {
+  receiptNumber: string;
+  dateFrom: string;
+  dateTo: string;
+  status: string;
+  paymentMethod: string;
+  employeeId: string;
 };
 
 export type CashierDashboardData = {

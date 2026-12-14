@@ -139,6 +139,12 @@ export function mapReceiptApiRecord(
       requireText(receipt.payment_method, "payment method"),
     ),
     status: normalizeStatus(requireText(receipt.status, "status")),
+    salesmanName: getReceiptRelationshipName(receipt.employeeId),
+    clientName: getReceiptRelationshipName(receipt.clientId),
+    clientPhoneNumber:
+      typeof receipt.clientId === "object" && receipt.clientId !== null
+        ? optionalText(receipt.clientId.phone_number)
+        : undefined,
     employeeId: getReceiptRelationshipId(receipt.employeeId),
     clientId: getReceiptRelationshipId(receipt.clientId),
     branchId: getReceiptRelationshipId(receipt.branchId),

@@ -224,7 +224,12 @@ export async function deleteWalletType(
 
 export async function listWalletTransactions(
   token: string,
-  params: PaginationParams & { transactionType?: string } = {},
+  params: PaginationParams & {
+    transactionType?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    phoneNumber?: string;
+  } = {},
 ): Promise<PaginatedResponse<WalletTransaction>> {
   const response = (await apiClient.get("/wallets/transaction", {
     token,
@@ -233,6 +238,11 @@ export async function listWalletTransactions(
       limit: params.limit ?? 10,
       ...(params.transactionType
         ? { transactionType: params.transactionType }
+        : {}),
+      ...(params.dateFrom?.trim() ? { dateFrom: params.dateFrom.trim() } : {}),
+      ...(params.dateTo?.trim() ? { dateTo: params.dateTo.trim() } : {}),
+      ...(params.phoneNumber?.trim()
+        ? { phoneNumber: params.phoneNumber.trim() }
         : {}),
     },
     cache: "no-store",

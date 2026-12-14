@@ -13,6 +13,8 @@ export type ProcessSaleRequest = {
   employeeId: string;
   client_phone_number: string;
   lineItems: SaleLineItemRequest[];
+  client_name?: string;
+  branchId?: string;
 };
 
 export type ProcessSaleItem = {
@@ -25,6 +27,7 @@ export type ProcessSaleItem = {
 
 export type ProcessSaleResponse = {
   receiptId: string;
+  receiptNumber: string;
   items: ProcessSaleItem[];
   receiptPrice: number;
   allowed_sale_perc: number;
@@ -51,6 +54,21 @@ export type ConfirmSaleRequest = {
 export type ConfirmSaleResponse = {
   message: string;
 };
+
+export type PayDeferredSaleResponse = {
+  message: string;
+};
+
+export async function payDeferredSale(
+  token: string,
+  request: { deferredSaleId: string; paidAmount: number },
+): Promise<PayDeferredSaleResponse> {
+  return apiClient.post<PayDeferredSaleResponse>(
+    "/sales/deferred/confirm",
+    request,
+    { token },
+  );
+}
 
 export type ReceiptRelationship =
   | string
@@ -110,6 +128,19 @@ export type ReceiptLineItemApi = {
   lineTotal: number;
 };
 
+export type ClientReceiptDocument =
+  | (ReceiptApiDocument & { lineItems?: ReceiptLineItemApi[] })
+  | {
+      $__?: unknown;
+      $isNew?: boolean;
+      _doc: ReceiptApiDocument;
+      lineItems: ReceiptLineItemApi[];
+    };
+
+export type ClientReceiptPage = Omit<ReceiptDocumentPage, "data"> & {
+  data: ClientReceiptDocument[];
+};
+
 export type ReceiptDetailsApiResponse = {
   receipt: ReceiptApiDocument;
   lineItems: ReceiptLineItemApi[];
@@ -120,22 +151,34 @@ export type ReceiptDocumentListParams = {
   status?: string;
   dateFrom?: string;
   dateTo?: string;
+  employeeId?: string;
+  receiptNumber?: string;
+  paymentMethod?: string;
   page: number;
   limit: number;
 };
 
+type ReceiptListFilters = {
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  employeeId?: string;
+  receiptNumber?: string;
+  paymentMethod?: string;
+};
+
 export type ReceiptListParams =
-  | {
+  | ({
       role: "cashier";
       page?: number;
       limit?: number;
-    }
-  | {
+    } & ReceiptListFilters)
+  | ({
       role: "admin";
       branchId?: string;
       page?: number;
       limit?: number;
-    };
+    } & ReceiptListFilters);
 
 export type ReceiptUpdateRequest = {
   branchId: string;
@@ -160,6 +203,17 @@ export async function processSale(
   });
 }
 
+export async function processDeferredSale(
+  token: string,
+  request: ProcessSaleRequest & { branchId: string },
+): Promise<ProcessSaleResponse> {
+  return apiClient.post<ProcessSaleResponse>(
+    "/sales/deferred/process",
+    request,
+    { token },
+  );
+}
+
 export async function confirmSale(
   token: string,
   request: Omit<ConfirmSaleRequest, "paymentMethod"> & {
@@ -172,6 +226,17 @@ export async function confirmSale(
   return apiClient.post<ConfirmSaleResponse>(
     "/sales/confirm",
     { ...request, paymentMethod },
+    { token },
+  );
+}
+
+export async function cancelReceipt(
+  token: string,
+  id: string,
+): Promise<{ message: string }> {
+  return apiClient.patch<{ message: string }>(
+    `/sales/receipts/${encodeURIComponent(id)}/cancel`,
+    {},
     { token },
   );
 }
@@ -191,6 +256,14 @@ export async function listReceipts(
   const response = await listReceiptDocuments(token, {
     page: params.page ?? 1,
     limit: params.limit ?? 10,
+    ...(params.status ? { status: params.status } : {}),
+    ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
+    ...(params.dateTo ? { dateTo: params.dateTo } : {}),
+    ...(params.employeeId ? { employeeId: params.employeeId } : {}),
+    ...(params.receiptNumber?.trim()
+      ? { receiptNumber: params.receiptNumber.trim() }
+      : {}),
+    ...(params.paymentMethod ? { paymentMethod: params.paymentMethod } : {}),
     ...(params.role === "admin" && params.branchId?.trim()
       ? { branchId: params.branchId.trim() }
       : {}),
@@ -221,6 +294,11 @@ export async function listReceiptDocuments(
       ...(params.status ? { status: params.status } : {}),
       ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
       ...(params.dateTo ? { dateTo: params.dateTo } : {}),
+      ...(params.employeeId ? { employeeId: params.employeeId } : {}),
+      ...(params.receiptNumber?.trim()
+        ? { receiptNumber: params.receiptNumber.trim() }
+        : {}),
+      ...(params.paymentMethod ? { paymentMethod: params.paymentMethod } : {}),
     },
   });
 

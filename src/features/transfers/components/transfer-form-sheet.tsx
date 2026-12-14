@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { InventoryRecord } from "@/features/inventory/types/inventory";
 import {
   Sheet,
   SheetContent,
@@ -25,6 +26,7 @@ type TransferFormSheetProps = {
   open: boolean;
   transfer: TransferItem | null;
   branches: TransferBranchReference[];
+  inventories: InventoryRecord[];
   products: TransferProductReference[];
   inventoryQuantities: Record<string, number>;
   isInventoryLoading: boolean;
@@ -38,6 +40,7 @@ export function TransferFormSheet({
   open,
   transfer,
   branches,
+  inventories,
   products,
   inventoryQuantities,
   isInventoryLoading,
@@ -48,24 +51,60 @@ export function TransferFormSheet({
 }: TransferFormSheetProps) {
   const t = useTranslations("transfers");
   const locale = useLocale() === "ar" ? "ar" : "en";
-  const [branchId, setBranchId] = useState(transfer?.branchId?._id ?? "");
+  const [sourceInventoryId, setSourceInventoryId] = useState("");
+  const [targetType, setTargetType] = useState<"inventory" | "branch" | "">(
+    transfer ? "branch" : "",
+  );
+  const [targetId, setTargetId] = useState(transfer?.branchId?._id ?? "");
   const [productId, setProductId] = useState(transfer?.productId?._id ?? "");
   const [quantity, setQuantity] = useState(
     transfer ? String(transfer.quantity) : "",
   );
   const [error, setError] = useState<
-    "branchRequired" | "productRequired" | "quantityRequired" | "quantityInvalid" | ""
+    | "sourceInventoryRequired"
+    | "targetTypeRequired"
+    | "targetRequired"
+    | "productRequired"
+    | "quantityRequired"
+    | "quantityInvalid"
+    | "insufficientQuantity"
+    | ""
   >("");
 
-  const selectedBranch = branches.find((branch) => branch._id === branchId);
+  const selectedInventory = inventories.find(
+    (inventory) => inventory._id === sourceInventoryId,
+  );
+  const targetOptions =
+    targetType === "branch"
+      ? branches
+      : targetType === "inventory"
+        ? inventories.filter((inventory) => inventory._id !== sourceInventoryId)
+        : [];
+  const selectedTarget = targetOptions.find(
+    (option) => option._id === targetId,
+  );
   const selectedProduct = products.find((product) => product._id === productId);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedQuantity = Number(quantity);
 
-    if (!branchId || !branches.some((branch) => branch._id === branchId)) {
-      setError("branchRequired");
+    if (
+      !transfer &&
+      (!sourceInventoryId ||
+        !inventories.some((inventory) => inventory._id === sourceInventoryId))
+    ) {
+      setError("sourceInventoryRequired");
+      return;
+    }
+
+    if (!targetType) {
+      setError("targetTypeRequired");
+      return;
+    }
+
+    if (!targetId || !targetOptions.some((option) => option._id === targetId)) {
+      setError("targetRequired");
       return;
     }
 
@@ -84,8 +123,27 @@ export function TransferFormSheet({
       return;
     }
 
+    if (
+      !transfer &&
+      sourceInventoryId &&
+      selectedProduct &&
+      parsedQuantity >
+        (inventoryQuantities[
+          `${sourceInventoryId}:${selectedProduct._id}`
+        ] ?? 0)
+    ) {
+      setError("insufficientQuantity");
+      return;
+    }
+
     setError("");
-    void onSubmit({ branchId, productId, quantity: parsedQuantity });
+    void onSubmit({
+      ...(transfer ? {} : { sourceInventoryId }),
+      targetType,
+      targetId,
+      productId,
+      quantity: parsedQuantity,
+    });
   }
 
   function clearError() {
@@ -120,32 +178,109 @@ export function TransferFormSheet({
             </SheetDescription>
           </SheetHeader>
           <div className="space-y-5 p-6">
-            <div className="space-y-2">
-              <label htmlFor="transfer-branch" className="text-sm font-medium">
-                {t("form.branch")}
-              </label>
-              <select
-                id="transfer-branch"
-                value={branchId}
-                disabled={isSubmitting || branches.length === 0}
-                onChange={(event) => {
-                  setBranchId(event.currentTarget.value);
-                  clearError();
-                }}
-                aria-invalid={error === "branchRequired"}
-                aria-required="true"
-                className="min-h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive"
-              >
-                <option value="" disabled>
-                  {t("form.selectBranch")}
-                </option>
-                {branches.map((branch) => (
-                  <option key={branch._id} value={branch._id}>
-                    {branch.name}
+            {!transfer && (
+              <div className="space-y-2">
+                <label
+                  htmlFor="transfer-source-inventory"
+                  className="text-sm font-medium"
+                >
+                  {t("form.sourceInventory")}
+                </label>
+                <select
+                  id="transfer-source-inventory"
+                  value={sourceInventoryId}
+                  disabled={isSubmitting || inventories.length === 0}
+                  onChange={(event) => {
+                    setSourceInventoryId(event.currentTarget.value);
+                    setTargetId("");
+                    clearError();
+                  }}
+                  aria-invalid={error === "sourceInventoryRequired"}
+                  aria-required="true"
+                  className="min-h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive"
+                >
+                  <option value="" disabled>
+                    {t("form.selectSourceInventory")}
                   </option>
-                ))}
-              </select>
-            </div>
+                  {inventories.map((inventory) => (
+                    <option key={inventory._id} value={inventory._id}>
+                      {inventory.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {!transfer && (
+              <fieldset className="space-y-3" aria-required="true">
+                <legend className="text-sm font-medium">
+                  {t("form.targetType")}
+                </legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(["inventory", "branch"] as const).map((type) => (
+                    <label
+                      key={type}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition-colors ${
+                        targetType === type
+                          ? "border-primary bg-primary/5"
+                          : "border-input"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="stock-transfer-target-type"
+                        value={type}
+                        checked={targetType === type}
+                        onChange={() => {
+                          setTargetType(type);
+                          setTargetId("");
+                          clearError();
+                        }}
+                        disabled={isSubmitting}
+                        required
+                        className="size-4 accent-primary"
+                      />
+                      {t(`form.targetTypes.${type}`)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {targetType && (
+              <div className="space-y-2">
+                <label
+                  htmlFor="transfer-target"
+                  className="text-sm font-medium"
+                >
+                  {transfer ? t("form.branch") : t(`form.target.${targetType}`)}
+                </label>
+                <select
+                  id="transfer-target"
+                  value={targetId}
+                  disabled={isSubmitting || targetOptions.length === 0}
+                  onChange={(event) => {
+                    setTargetId(event.currentTarget.value);
+                    clearError();
+                  }}
+                  aria-invalid={error === "targetRequired"}
+                  aria-required="true"
+                  className="min-h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive"
+                >
+                  <option value="" disabled>
+                    {t(`form.selectTarget.${targetType}`)}
+                  </option>
+                  {targetOptions.map((option) => (
+                    <option key={option._id} value={option._id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+                {targetOptions.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    {t(`form.noTargetsAvailable.${targetType}`)}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="space-y-2">
               <label htmlFor="transfer-product" className="text-sm font-medium">
                 {t("form.product")}
@@ -172,7 +307,7 @@ export function TransferFormSheet({
                 ))}
               </select>
             </div>
-            {!transfer && selectedProduct && (
+            {!transfer && sourceInventoryId && selectedProduct && (
               <section
                 aria-live="polite"
                 className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm"
@@ -189,7 +324,9 @@ export function TransferFormSheet({
                   <p>
                     {t("form.availableQuantity", {
                       quantity: formatNumber(
-                        inventoryQuantities[selectedProduct._id] ?? 0,
+                        inventoryQuantities[
+                          `${sourceInventoryId}:${selectedProduct._id}`
+                        ] ?? 0,
                         locale,
                       ),
                     })}
@@ -213,18 +350,33 @@ export function TransferFormSheet({
                   setQuantity(event.currentTarget.value);
                   clearError();
                 }}
-                aria-invalid={error === "quantityRequired" || error === "quantityInvalid"}
+                aria-invalid={
+                  error === "quantityRequired" ||
+                  error === "quantityInvalid" ||
+                  error === "insufficientQuantity"
+                }
                 aria-required="true"
                 placeholder={t("form.quantityPlaceholder")}
               />
             </div>
-            {(selectedBranch || selectedProduct || quantity) && (
+            {(selectedInventory || selectedTarget || selectedProduct || quantity) && (
               <section className="rounded-lg border border-border bg-muted/30 p-4">
                 <h3 className="text-sm font-semibold">{t("form.summaryTitle")}</h3>
                 <dl className="mt-3 grid gap-2 text-sm">
+                  {!transfer && (
+                    <SummaryRow
+                      label={t("form.sourceInventory")}
+                      value={
+                        selectedInventory?.name ??
+                        t("details.notAvailable")
+                      }
+                    />
+                  )}
                   <SummaryRow
-                    label={t("form.branch")}
-                    value={selectedBranch?.name ?? t("details.notAvailable")}
+                    label={t(
+                      targetType ? `form.target.${targetType}` : "form.targetType",
+                    )}
+                    value={selectedTarget?.name ?? t("details.notAvailable")}
                   />
                   <SummaryRow
                     label={t("form.product")}
@@ -243,7 +395,7 @@ export function TransferFormSheet({
             )}
             {error && (
               <p role="alert" className="text-sm text-destructive">
-                {error ? t(`form.validation.${error}`) : null}
+                {t(`form.validation.${error}`)}
               </p>
             )}
           </div>

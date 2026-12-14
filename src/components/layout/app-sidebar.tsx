@@ -29,7 +29,12 @@ export function AppSidebar({
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => user && canAccessRoute(user.role, item.href),
+        (item) =>
+          user &&
+          item.id !== "dashboard" &&
+          item.id !== "salesDashboard" &&
+          canAccessRoute(user.role, item.href) &&
+          !(user.role === "admin" && item.href === "/branch-inventory"),
       ),
     }))
     .filter((group) => group.items.length > 0);

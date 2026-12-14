@@ -12,26 +12,46 @@ import {
   createBranchOnApi,
   deleteBranchFromApi,
   getBranchDetailsFromApi,
-  listBranchesFromApi,
+  listBranchesWithSuppliesFromApi,
   updateBranchOnApi,
 } from "../services/branches-api-service";
 import { createBranchSupplySnapshot } from "../services/branch-dashboard-api-service";
 import type { Branch, BranchSupply } from "../types/branch";
+import { BranchInventoryManagement } from "./branch-inventory-management";
 import { BranchDetailsSheet } from "./branch-details-sheet";
 import { BranchFormSheet } from "./branch-form-sheet";
 import { BranchSuppliesHistory } from "./branch-supplies-history";
 import { BranchesTable } from "./branches-table";
 import { DeleteBranchSheet } from "./delete-branch-sheet";
+import { BranchSparesManagement } from "@/features/maintenance/components/branch-spares-management";
+import { MaintenanceSpareTransferHistory } from "@/features/maintenance/components/maintenance-spare-transfer-history";
+import { SalesEntityStatisticsPanel } from "@/features/dashboard/components/sales-statistics-panel";
 
 type LoadState = "loading" | "ready" | "error";
+const branchManagementSections = [
+  "branches",
+  "salesStatistics",
+  "supplies",
+  "inventory",
+  "branchSpares",
+] as const;
+type BranchManagementSection = (typeof branchManagementSections)[number];
+const branchSpareSections = [
+  "branchSparesList",
+  "branchSpareTransfers",
+] as const;
+type BranchSpareSection = (typeof branchSpareSections)[number];
 
 export function BranchesManagement() {
   const t = useTranslations("branchManagement");
   const locale = useLocale();
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const canManage = user?.role === "admin";
-  const [section, setSection] = useState<"branches" | "supplies">("branches");
+  const [section, setSection] =
+    useState<BranchManagementSection>("branches");
+  const [branchSpareSection, setBranchSpareSection] =
+    useState<BranchSpareSection>("branchSparesList");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [supplyHistoryRefreshKey, setSupplyHistoryRefreshKey] = useState(0);
   const [loadState, setLoadState] = useState<LoadState>("loading");
@@ -57,11 +77,10 @@ export function BranchesManagement() {
           : fallback,
       );
       if (caught instanceof ApiClientError && caught.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   const loadBranches = useCallback(async () => {
@@ -73,7 +92,7 @@ export function BranchesManagement() {
     }
 
     try {
-      const result = await listBranchesFromApi(token);
+      const result = await listBranchesWithSuppliesFromApi(token);
       setBranches(result);
       setLoadState("ready");
       setError("");
@@ -94,7 +113,7 @@ export function BranchesManagement() {
       }
 
       try {
-        const result = await listBranchesFromApi(token);
+        const result = await listBranchesWithSuppliesFromApi(token);
         if (active) {
           setBranches(result);
           setLoadState("ready");
@@ -201,8 +220,7 @@ export function BranchesManagement() {
           : t("details.loadError"),
       );
       if (caught instanceof ApiClientError && caught.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     }
   }
@@ -212,7 +230,8 @@ export function BranchesManagement() {
     setIsSupplying(true);
     setError("");
     try {
-      await createBranchSupplySnapshot(token);
+      await createBranchSupplySnapshot(token, viewingBranch._id);
+      await loadBranches();
       setSupplyHistoryRefreshKey((current) => current + 1);
       await openDetails(viewingBranch);
       setFeedback(t("feedback.supplied"));
@@ -255,7 +274,7 @@ export function BranchesManagement() {
         aria-label={t("sections.label")}
         className="flex gap-1 overflow-x-auto border-b border-border"
       >
-        {(["branches", "supplies"] as const).map((item, index) => (
+        {branchManagementSections.map((item, index) => (
           <button
             key={item}
             id={`branches-tab-${item}`}
@@ -270,17 +289,18 @@ export function BranchesManagement() {
               const nextKey = event.key === (locale === "ar" ? "ArrowLeft" : "ArrowRight");
               const previousKey = event.key === (locale === "ar" ? "ArrowRight" : "ArrowLeft");
               const nextIndex = nextKey
-                ? (index + 1) % 2
+                ? (index + 1) % branchManagementSections.length
                 : previousKey
-                  ? (index - 1 + 2) % 2
+                  ? (index - 1 + branchManagementSections.length) %
+                    branchManagementSections.length
                   : event.key === "Home"
                     ? 0
                     : event.key === "End"
-                      ? 1
+                      ? branchManagementSections.length - 1
                       : null;
               if (nextIndex !== null) {
                 event.preventDefault();
-                setSection(nextIndex === 0 ? "branches" : "supplies");
+                setSection(branchManagementSections[nextIndex]);
                 event.currentTarget.parentElement
                   ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
                   ?.focus();
@@ -303,46 +323,46 @@ export function BranchesManagement() {
         aria-labelledby="branches-tab-branches"
         hidden={section !== "branches"}
       >
-      {section === "branches" && loadState === "loading" ? (
-        <Card
-          aria-label={t("states.loading")}
-          className="min-h-64 items-center justify-center"
-        >
-          <p className="text-sm text-muted-foreground" role="status">
-            {t("states.loading")}
-          </p>
-        </Card>
-      ) : section === "branches" && loadState === "error" ? (
-        <Card className="min-h-64 items-center justify-center text-center">
-          <p role="alert" className="text-sm text-destructive">
-            {error || t("states.loadError")}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setLoadState("loading");
-              setRetryCount((count) => count + 1);
-            }}
+        {section === "branches" && loadState === "loading" ? (
+          <Card
+            aria-label={t("states.loading")}
+            className="min-h-64 items-center justify-center"
           >
-            <RefreshCw aria-hidden="true" />
-            {t("actions.retry")}
-          </Button>
-        </Card>
-      ) : section === "branches" ? (
-        <BranchesTable
-          branches={branches}
-          canManage={canManage}
-          onAdd={openCreateForm}
-          onView={openDetails}
-          onEdit={openEditForm}
-          onDelete={(branch) => {
-            setDeletingBranch(branch);
-            setFeedback("");
-            setError("");
-          }}
-        />
-      ) : null}
+            <p className="text-sm text-muted-foreground" role="status">
+              {t("states.loading")}
+            </p>
+          </Card>
+        ) : section === "branches" && loadState === "error" ? (
+          <Card className="min-h-64 items-center justify-center text-center">
+            <p role="alert" className="text-sm text-destructive">
+              {error || t("states.loadError")}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setLoadState("loading");
+                setRetryCount((count) => count + 1);
+              }}
+            >
+              <RefreshCw aria-hidden="true" />
+              {t("actions.retry")}
+            </Button>
+          </Card>
+        ) : section === "branches" ? (
+          <BranchesTable
+            branches={branches}
+            canManage={canManage}
+            onAdd={openCreateForm}
+            onView={openDetails}
+            onEdit={openEditForm}
+            onDelete={(branch) => {
+              setDeletingBranch(branch);
+              setFeedback("");
+              setError("");
+            }}
+          />
+        ) : null}
       </div>
       <div
         id="branches-panel-supplies"
@@ -357,6 +377,106 @@ export function BranchesManagement() {
             token={token}
             refreshKey={supplyHistoryRefreshKey}
           />
+        )}
+      </div>
+      <div
+        id="branches-panel-salesStatistics"
+        role="tabpanel"
+        aria-labelledby="branches-tab-salesStatistics"
+        hidden={section !== "salesStatistics"}
+      >
+        {section === "salesStatistics" && (
+          <SalesEntityStatisticsPanel scope="branches" />
+        )}
+      </div>
+      <div
+        id="branches-panel-inventory"
+        role="tabpanel"
+        aria-labelledby="branches-tab-inventory"
+        hidden={section !== "inventory"}
+      >
+        {section === "inventory" && <BranchInventoryManagement />}
+      </div>
+      <div
+        id="branches-panel-branchSpares"
+        role="tabpanel"
+        aria-labelledby="branches-tab-branchSpares"
+        hidden={section !== "branchSpares"}
+      >
+        {section === "branchSpares" && (
+          <>
+            <nav
+              role="tablist"
+              aria-label={t("sections.branchSpareSectionsLabel")}
+              className="flex gap-1 overflow-x-auto border-b border-border"
+            >
+              {branchSpareSections.map((item, index) => (
+                <button
+                  key={item}
+                  id={`branch-spares-tab-${item}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={branchSpareSection === item}
+                  aria-controls={`branch-spares-panel-${item}`}
+                  onClick={() => setBranchSpareSection(item)}
+                  onKeyDown={(event) => {
+                    const nextKey =
+                      locale === "ar" ? "ArrowLeft" : "ArrowRight";
+                    const previousKey =
+                      locale === "ar" ? "ArrowRight" : "ArrowLeft";
+                    const nextIndex =
+                      event.key === nextKey
+                        ? (index + 1) % branchSpareSections.length
+                        : event.key === previousKey
+                          ? (index - 1 + branchSpareSections.length) %
+                            branchSpareSections.length
+                          : event.key === "Home"
+                            ? 0
+                            : event.key === "End"
+                              ? branchSpareSections.length - 1
+                              : null;
+
+                    if (nextIndex !== null) {
+                      event.preventDefault();
+                      setBranchSpareSection(branchSpareSections[nextIndex]);
+                      event.currentTarget.parentElement
+                        ?.querySelectorAll<HTMLButtonElement>(
+                          '[role="tab"]',
+                        )[nextIndex]
+                        ?.focus();
+                    }
+                  }}
+                  className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+                    branchSpareSection === item
+                      ? "border-primary text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t(`sections.${item}`)}
+                </button>
+              ))}
+            </nav>
+            <div
+              id="branch-spares-panel-branchSparesList"
+              role="tabpanel"
+              aria-labelledby="branch-spares-tab-branchSparesList"
+              hidden={branchSpareSection !== "branchSparesList"}
+            >
+              {branchSpareSection === "branchSparesList" && (
+                <BranchSparesManagement />
+              )}
+            </div>
+            <div
+              id="branch-spares-panel-branchSpareTransfers"
+              role="tabpanel"
+              aria-labelledby="branch-spares-tab-branchSpareTransfers"
+              hidden={branchSpareSection !== "branchSpareTransfers"}
+            >
+              {branchSpareSection === "branchSpareTransfers" && (
+                <MaintenanceSpareTransferHistory kind="branch" />
+              )}
+            </div>
+          </>
         )}
       </div>
 

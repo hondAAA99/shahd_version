@@ -20,7 +20,11 @@ export function toFrontendEmployeeRole(
 }
 
 function requiresBranch(role: EmployeeRole): boolean {
-  return role === "cashier" || role === "sales-man";
+  return (
+    role === "cashier" ||
+    role === "sales-man" ||
+    role === "maintenance-worker"
+  );
 }
 
 export function toSwaggerCreateEmployeeDto(

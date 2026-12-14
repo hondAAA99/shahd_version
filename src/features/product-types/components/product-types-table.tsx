@@ -83,7 +83,7 @@ export function ProductTypesTable({
 
       {productTypes.length > 0 ? (
         <CardContent className="overflow-x-auto p-0">
-          <table className="w-full min-w-[42rem] text-start text-sm">
+          <table className="w-full min-w-[36rem] text-start text-sm">
             <thead className="bg-muted/40">
               <tr className="border-b border-border">
                 <th scope="col" aria-sort={sortKey === "name" ? sortDirection : "none"} className="px-5 py-3.5 text-start font-medium">
@@ -95,9 +95,6 @@ export function ProductTypesTable({
                     {t("table.name")}
                     <SortIndicator active={sortKey === "name"} direction={sortDirection} />
                   </button>
-                </th>
-                <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">
-                  {t("table.id")}
                 </th>
                 <th scope="col" aria-sort={sortKey === "createdAt" ? sortDirection : "none"} className="px-5 py-3.5 text-start font-medium">
                   <button
@@ -122,9 +119,6 @@ export function ProductTypesTable({
                   <th scope="row" className="px-5 py-4 text-start font-medium text-foreground">
                     {productType.name}
                   </th>
-                  <td data-column-align="center" className="px-5 py-4 font-mono text-xs text-muted-foreground">
-                    {productType._id}
-                  </td>
                   <td className="px-5 py-4 text-muted-foreground">
                     {productType.createdAt
                       ? formatDate(productType.createdAt, activeLocale, {

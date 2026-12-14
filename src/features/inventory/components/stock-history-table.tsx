@@ -4,9 +4,9 @@ import { Eye, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import type { ProductDetail } from "@/features/products/types/product";
+import type { SupplierListItem } from "@/features/suppliers/types/supplier";
 import type {
   StockHistoryItem,
   StockHistoryPage,
@@ -15,11 +15,18 @@ import type {
 type StockHistoryTableProps = {
   history: StockHistoryPage;
   products: ProductDetail[];
-  query: string;
   productId: string;
+  suppliers: SupplierListItem[];
+  supplierId: string;
+  dateFrom: string;
+  dateTo: string;
+  isSuppliersLoading: boolean;
+  hasSupplierLoadError: boolean;
   hasHistory: boolean;
-  onQueryChange: (query: string) => void;
   onProductChange: (id: string) => void;
+  onSupplierChange: (id: string) => void;
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
   onClearFilters: () => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
@@ -29,11 +36,18 @@ type StockHistoryTableProps = {
 export function StockHistoryTable({
   history,
   products,
-  query,
   productId,
+  suppliers,
+  supplierId,
+  dateFrom,
+  dateTo,
+  isSuppliersLoading,
+  hasSupplierLoadError,
   hasHistory,
-  onQueryChange,
   onProductChange,
+  onSupplierChange,
+  onDateFromChange,
+  onDateToChange,
   onClearFilters,
   onPageChange,
   onPageSizeChange,
@@ -46,7 +60,11 @@ export function StockHistoryTable({
       ? 0
       : (history.page - 1) * history.pageSize + 1;
   const end = Math.min(history.page * history.pageSize, history.totalItems);
-  const hasActiveFilters = Boolean(query.trim()) || productId !== "all";
+  const hasActiveFilters =
+    productId !== "all" ||
+    Boolean(supplierId) ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
 
   function displayDate(value: string) {
     if (
@@ -83,21 +101,7 @@ export function StockHistoryTable({
   return (
     <Card className="gap-0 overflow-hidden p-0">
       <div className="flex flex-col gap-3 border-b border-border p-4 sm:p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <label className="relative block w-full md:max-w-sm md:flex-1">
-            <span className="sr-only">{t("search.label")}</span>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => onQueryChange(event.currentTarget.value)}
-              placeholder={t("search.placeholder")}
-              className="ps-9"
-            />
-          </label>
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
           <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 md:w-auto md:min-w-64">
             <span className="shrink-0 text-sm text-muted-foreground">
               {t("filter.product")}
@@ -116,6 +120,51 @@ export function StockHistoryTable({
               ))}
             </select>
           </label>
+          <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 md:w-auto md:min-w-64">
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {t("filter.supplier")}
+            </span>
+            <select
+              value={supplierId}
+              onChange={(event) => onSupplierChange(event.currentTarget.value)}
+              aria-label={t("filter.supplier")}
+              disabled={isSuppliersLoading || hasSupplierLoadError}
+              className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
+            >
+              <option value="">{t("filter.allSuppliers")}</option>
+              {suppliers.map((supplier) => (
+                <option key={supplier._id} value={supplier._id}>
+                  {supplier.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 md:w-auto">
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {t("filter.dateFrom")}
+            </span>
+            <input
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(event) => onDateFromChange(event.currentTarget.value)}
+              aria-label={t("filter.dateFrom")}
+              className="min-w-0 bg-transparent py-2 text-sm text-foreground outline-none"
+            />
+          </label>
+          <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 md:w-auto">
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {t("filter.dateTo")}
+            </span>
+            <input
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(event) => onDateToChange(event.currentTarget.value)}
+              aria-label={t("filter.dateTo")}
+              className="min-w-0 bg-transparent py-2 text-sm text-foreground outline-none"
+            />
+          </label>
           {hasActiveFilters && (
             <Button
               type="button"
@@ -127,12 +176,9 @@ export function StockHistoryTable({
             </Button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {t("search.localNote")}
-        </p>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {t("resultsCount", {
-            count: query.trim() ? history.items.length : history.totalItems,
+            count: history.totalItems,
           })}
         </p>
       </div>
@@ -204,7 +250,7 @@ export function StockHistoryTable({
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
-                  {[5, 10, 20].map((pageSize) => (
+                  {[50].map((pageSize) => (
                     <option key={pageSize} value={pageSize}>
                       {pageSize}
                     </option>

@@ -1,6 +1,11 @@
 import type { Branch } from "@/features/branches/types/branch";
 
-export type AuthRole = "admin" | "inventory-man" | "cashier" | "salesman";
+export type AuthRole =
+  | "admin"
+  | "inventory-man"
+  | "cashier"
+  | "salesman"
+  | "maintenance-worker";
 
 export type AuthUser = {
   id: string;

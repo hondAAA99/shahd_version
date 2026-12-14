@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CategoryBadge, StatusBadge } from "@/components/ui/list-value-badge";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
 import type { Branch } from "@/features/branches/types/branch";
@@ -19,6 +20,7 @@ import {
   getReceiptPaymentTranslationKey,
   getReceiptStatusTranslationKey,
 } from "@/features/dashboard/utils/receipt-labels";
+import { SalesStatisticsPanel } from "@/features/dashboard/components/sales-statistics-panel";
 import type {
   ReceiptPaymentMethod,
   ReceiptSaleStatus,
@@ -52,6 +54,7 @@ import type {
 import { SalesReceiptDeleteDialog } from "./sales-receipt-delete-dialog";
 import { SalesReceiptDetailsSheet } from "./sales-receipt-details-sheet";
 import { SalesReceiptEditDialog } from "./sales-receipt-edit-dialog";
+import { DeferredSalesSection } from "./deferred-sales-section";
 
 type SalesManagementProps = {
   locale: Locale;
@@ -67,7 +70,7 @@ const initialFilters: SalesManagementFilters = {
   dateFrom: "",
   dateTo: "",
   page: 1,
-  limit: 10,
+  limit: 50,
 };
 
 const statuses = ["pending", "paid", "canceled"] as const;
@@ -93,8 +96,12 @@ export function SalesManagement({ locale }: SalesManagementProps) {
   const t = useTranslations("salesManagement");
   const cashier = useTranslations("cashierDashboard");
   const router = useRouter();
-  const { token, user, isLoading: authLoading, logout } = useAuth();
+  const { token, user, isLoading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
+  const [activeSection, setActiveSection] = useState<
+    "dashboard" | "records" | "deferred"
+  >("dashboard");
+  const visibleSection = isAdmin ? activeSection : "records";
   const [filters, setFilters] =
     useState<SalesManagementFilters>(initialFilters);
   const [data, setData] = useState<SalesManagementPage | null>(null);
@@ -123,11 +130,10 @@ export function SalesManagement({ locale }: SalesManagementProps) {
       if (!(error instanceof ApiClientError) || error.status !== 401) {
         return false;
       }
-      logout();
-      router.replace("/login");
+      router.replace("/access-denied");
       return true;
     },
-    [logout, router],
+    [router],
   );
 
   useEffect(() => {
@@ -135,6 +141,10 @@ export function SalesManagement({ locale }: SalesManagementProps) {
 
     async function loadBranches() {
       setBranchesError("");
+      if (isAdmin && activeSection !== "records") {
+        setBranches([]);
+        return;
+      }
       if (!token || !isAdmin) {
         setBranches(user?.branch ? [user.branch] : []);
         return;
@@ -156,6 +166,7 @@ export function SalesManagement({ locale }: SalesManagementProps) {
     };
   }, [
     authLoading,
+    activeSection,
     handleUnauthorized,
     isAdmin,
     retryCount,
@@ -169,6 +180,10 @@ export function SalesManagement({ locale }: SalesManagementProps) {
 
     async function loadReceipts() {
       if (authLoading) return;
+      if (isAdmin && activeSection !== "records") {
+        setLoadState("ready");
+        return;
+      }
       if (!token) {
         setLoadState("error");
         setLoadError(t("states.unauthorized"));
@@ -277,6 +292,7 @@ export function SalesManagement({ locale }: SalesManagementProps) {
     };
   }, [
     authLoading,
+    activeSection,
     filters,
     handleUnauthorized,
     isAdmin,
@@ -388,12 +404,6 @@ export function SalesManagement({ locale }: SalesManagementProps) {
       filters.dateFrom ||
       filters.dateTo,
   );
-  const statusStyles: Partial<Record<ReceiptSaleStatus, string>> = {
-    pending: "bg-warning/15 text-warning",
-    paid: "bg-success/10 text-success",
-    canceled: "bg-destructive/10 text-destructive",
-  };
-
   return (
     <div className="w-full space-y-6">
       <header>
@@ -401,6 +411,57 @@ export function SalesManagement({ locale }: SalesManagementProps) {
         <p className="type-secondary mt-2">{t("description")}</p>
       </header>
 
+      {isAdmin && (
+        <div
+          role="tablist"
+          aria-label={t("sections.label")}
+          className="flex flex-wrap gap-2 border-b border-border"
+        >
+          {(["dashboard", "records", "deferred"] as const).map((section) => (
+            <Button
+              key={section}
+              type="button"
+              role="tab"
+              aria-selected={activeSection === section}
+              aria-controls={`sales-panel-${section}`}
+              id={`sales-tab-${section}`}
+              variant={activeSection === section ? "default" : "ghost"}
+              className="rounded-b-none"
+              onClick={() => setActiveSection(section)}
+            >
+              {t(`sections.${section}`)}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {visibleSection === "dashboard" && (
+        <section
+          id="sales-panel-dashboard"
+          role="tabpanel"
+          aria-labelledby="sales-tab-dashboard"
+        >
+          <SalesStatisticsPanel />
+        </section>
+      )}
+
+      {visibleSection === "deferred" && (
+        <section
+          id="sales-panel-deferred"
+          role="tabpanel"
+          aria-labelledby="sales-tab-deferred"
+        >
+          <DeferredSalesSection />
+        </section>
+      )}
+
+      {visibleSection === "records" && (
+        <section
+          id="sales-panel-records"
+          role="tabpanel"
+          aria-labelledby={isAdmin ? "sales-tab-records" : undefined}
+          className="space-y-6"
+        >
       {branchesError && (
         <p role="alert" className="text-sm text-destructive">
           {branchesError}
@@ -462,7 +523,6 @@ export function SalesManagement({ locale }: SalesManagementProps) {
           onEdit={setEditingReceipt}
           onDelete={setDeletingReceipt}
           getBranchName={getBranchName}
-          statusStyles={statusStyles}
         />
       )}
 
@@ -508,7 +568,8 @@ export function SalesManagement({ locale }: SalesManagementProps) {
         }}
         onConfirm={() => void confirmDelete()}
       />
-
+        </section>
+      )}
     </div>
   );
 }
@@ -529,7 +590,6 @@ function SalesRecordsCard({
   onEdit,
   onDelete,
   getBranchName,
-  statusStyles,
 }: {
   records: SalesManagementRecord[];
   meta: SalesManagementPage["meta"];
@@ -546,7 +606,6 @@ function SalesRecordsCard({
   onEdit: (record: ReceiptApiDocument) => void;
   onDelete: (record: ReceiptApiDocument) => void;
   getBranchName: (receipt: ReceiptApiDocument) => string;
-  statusStyles: Partial<Record<ReceiptSaleStatus, string>>;
 }) {
   return (
     <Card className="gap-0 overflow-hidden p-0">
@@ -735,21 +794,18 @@ function SalesRecordsCard({
                           : formatCurrency(amount, locale)}
                       </td>
                       <td className="px-4 py-3">
-                        {getPaymentLabel(
-                          record.payment_method,
-                          cashier,
-                          t("table.unavailable"),
-                        )}
+                        <CategoryBadge>
+                          {getPaymentLabel(
+                            record.payment_method,
+                            cashier,
+                            t("table.unavailable"),
+                          )}
+                        </CategoryBadge>
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                            statusStyles[status] ??
-                            "bg-muted text-muted-foreground"
-                          }`}
-                        >
+                        <StatusBadge status={status}>
                           {statusKey ? cashier(statusKey) : status}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td data-column-align="actions" className="px-2 py-2">
                         <div className="flex justify-end gap-1">

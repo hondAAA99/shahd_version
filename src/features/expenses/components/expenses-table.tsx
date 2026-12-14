@@ -11,10 +11,12 @@ import type { Expense, ExpensePage } from "../types/expense";
 
 type ExpensesTableProps = {
   expenses: ExpensePage;
-  timestamp: string;
+  dateFrom: string;
+  dateTo: string;
   isLoading: boolean;
   canManage: boolean;
-  onTimestampChange: (value: string) => void;
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
   onClearFilter: () => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (limit: number) => void;
@@ -32,10 +34,12 @@ function displayTimestamp(value: string, locale: Locale): string {
 
 export function ExpensesTable({
   expenses,
-  timestamp,
+  dateFrom,
+  dateTo,
   isLoading,
   canManage,
-  onTimestampChange,
+  onDateFromChange,
+  onDateToChange,
   onClearFilter,
   onPageChange,
   onPageSizeChange,
@@ -97,16 +101,26 @@ export function ExpensesTable({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5">
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm font-medium">
-            <span>{t("filter.timestampLabel")}</span>
+            <span>{t("filter.dateFrom")}</span>
             <Input
               type="date"
-              value={timestamp}
-              onChange={(event) => onTimestampChange(event.currentTarget.value)}
+              value={dateFrom}
+              onChange={(event) => onDateFromChange(event.currentTarget.value)}
               className="w-auto"
-              aria-label={t("filter.timestampLabel")}
+              aria-label={t("filter.dateFrom")}
             />
           </label>
-          {timestamp && (
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <span>{t("filter.dateTo")}</span>
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={(event) => onDateToChange(event.currentTarget.value)}
+              className="w-auto"
+              aria-label={t("filter.dateTo")}
+            />
+          </label>
+          {(dateFrom || dateTo) && (
             <Button type="button" variant="ghost" onClick={onClearFilter}>
               {t("actions.clearFilter")}
             </Button>
@@ -167,14 +181,17 @@ export function ExpensesTable({
                     </th>
                     <td className="px-6 py-4 text-muted-foreground">
                       <span className="block line-clamp-2 break-words">
-                        {expense.expenseDetail}
+                        {expense.expenseDetail || t("states.notAvailable")}
                       </span>
                     </td>
                     <td dir="ltr" data-column-align="center" className="px-6 py-4 tabular-nums">
                       {formatCurrency(expense.price, locale)}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">
-                      {displayTimestamp(expense.timestamp, locale)}
+                      {displayTimestamp(
+                        expense.deferredDate ?? expense.createdAt,
+                        locale,
+                      )}
                     </td>
                     <td data-column-align="actions" className="px-6 py-3">{actions(expense)}</td>
                   </tr>
@@ -193,7 +210,7 @@ export function ExpensesTable({
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
-                  {[5, 10, 20].map((pageSize) => (
+                  {[50].map((pageSize) => (
                     <option key={pageSize} value={pageSize}>
                       {pageSize}
                     </option>
@@ -232,14 +249,14 @@ export function ExpensesTable({
             <Search aria-hidden="true" className="size-5" />
           </span>
           <h2 className="mt-4 text-base font-semibold">
-            {timestamp ? t("empty.noMatchesTitle") : t("empty.noExpensesTitle")}
+            {dateFrom || dateTo ? t("empty.noMatchesTitle") : t("empty.noExpensesTitle")}
           </h2>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            {timestamp
+            {dateFrom || dateTo
               ? t("empty.noMatchesDescription")
               : t("empty.noExpensesDescription")}
           </p>
-          {timestamp && (
+          {(dateFrom || dateTo) && (
             <Button
               type="button"
               variant="outline"

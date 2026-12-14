@@ -25,13 +25,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 
-const pageSize = 10;
+const pageSize = 50;
 
 export function InventoriesManagement() {
   const t = useTranslations("inventory");
   const locale = useLocale();
   const router = useRouter();
-  const { token, logout } = useAuth();
+  const { token } = useAuth();
   const [records, setRecords] = useState<InventoryRecord[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -51,11 +51,10 @@ export function InventoriesManagement() {
           : fallback,
       );
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   const loadPage = useCallback(async (nextPage: number) => {

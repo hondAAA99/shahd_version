@@ -166,7 +166,7 @@ export function SuppliersTable({
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
-                  {[5, 10, 20].map((pageSize) => (
+                  {[50].map((pageSize) => (
                     <option key={pageSize} value={pageSize}>
                       {pageSize}
                     </option>

@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
 import type { Branch } from "@/features/branches/types/branch";
 import { useAuth } from "@/features/auth/providers/auth-provider";
-import { listInventory } from "@/features/inventory/services/inventory-api-service";
+import { listAllInventories } from "@/features/inventory/services/inventory-record-service";
+import { listInventoryStocks } from "@/features/inventory/services/inventory-stock-service";
+import type { InventoryRecord } from "@/features/inventory/types/inventory";
+import type { InventoryStockRecord } from "@/features/inventory/types/inventory-stock";
 import { listProductItems } from "@/features/products/services/products-service";
-import type { StockRecord } from "@/features/inventory/types/stock";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
 import type {
@@ -30,18 +32,26 @@ import { TransferDetailsSheet } from "./transfer-details-sheet";
 import { TransferFormSheet } from "./transfer-form-sheet";
 import { TransfersTable } from "./transfers-table";
 
-const pageSizes = [5, 10, 20] as const;
+const pageSizes = [50] as const;
 const productLookupPageSize = 100;
 
-async function loadInventoryRecords(token: string): Promise<StockRecord[]> {
-  const firstPage = await listInventory(token, {
+function toDateBoundary(date: string, endOfDay: boolean) {
+  return new Date(
+    `${date}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}`,
+  ).toISOString();
+}
+
+async function loadInventoryAssignments(
+  token: string,
+): Promise<InventoryStockRecord[]> {
+  const firstPage = await listInventoryStocks(token, {
     page: 1,
     limit: productLookupPageSize,
   });
   const records = [...firstPage.items];
 
   for (let page = 2; page <= firstPage.totalPages; page += 1) {
-    const result = await listInventory(token, {
+    const result = await listInventoryStocks(token, {
       page,
       limit: productLookupPageSize,
     });
@@ -78,10 +88,11 @@ async function loadProductOptions(
 export function TransfersManagement() {
   const t = useTranslations("transfers");
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const canCreate = user?.role === "admin" || user?.role === "inventory-man";
   const canManage = user?.role === "admin";
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [inventories, setInventories] = useState<InventoryRecord[]>([]);
   const [products, setProducts] = useState<TransferProductReference[]>([]);
   const [inventoryQuantities, setInventoryQuantities] = useState<
     Record<string, number>
@@ -91,14 +102,18 @@ export function TransfersManagement() {
   const [transfers, setTransfers] = useState({
     items: [] as TransferItem[],
     page: 1,
-    pageSize: 5,
+    pageSize: 50,
     totalItems: 0,
     totalPages: 1,
   });
-  const [branchId, setBranchId] = useState("all");
+  const [targetType, setTargetType] = useState<"branch" | "inventory" | "">("");
+  const [targetId, setTargetId] = useState("");
+  const [sourceInventoryId, setSourceInventoryId] = useState("");
   const [productId, setProductId] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(5);
+  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(50);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingTransfer, setEditingTransfer] = useState<TransferItem | null>(
     null,
@@ -124,16 +139,16 @@ export function TransfersManagement() {
         caught instanceof ApiClientError && caught.status === 401;
       setError(isUnauthorized ? t("feedback.unauthorized") : fallback);
       if (isUnauthorized) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   const loadLookups = useCallback(async () => {
     if (!token) {
       setBranches([]);
+      setInventories([]);
       setProducts([]);
       setInventoryQuantities({});
       setLookupError(t("feedback.unauthorized"));
@@ -147,22 +162,28 @@ export function TransfersManagement() {
       setIsInventoryLoading(true);
       setLookupError("");
       setInventoryLoadError(false);
-      const [nextBranches, nextProducts, inventoryRecords] = await Promise.all([
+      const [
+        nextBranches,
+        nextInventories,
+        nextProducts,
+        inventoryAssignments,
+      ] = await Promise.all([
         listBranchesFromApi(token),
+        listAllInventories(token),
         loadProductOptions(token),
-        loadInventoryRecords(token),
+        loadInventoryAssignments(token),
       ]);
       setBranches(nextBranches);
+      setInventories(nextInventories);
       setProducts(nextProducts);
-      setInventoryQuantities(
-        Object.fromEntries(
-          inventoryRecords.flatMap((record) =>
-            record.product_id
-              ? [[record.product_id._id, record.total_quantity] as const]
-              : [],
-          ),
-        ),
-      );
+      const nextQuantities: Record<string, number> = {};
+      for (const assignment of inventoryAssignments) {
+        if (!assignment.inventoryId || !assignment.productId) continue;
+        const key = `${assignment.inventoryId}:${assignment.productId}`;
+        nextQuantities[key] =
+          (nextQuantities[key] ?? 0) + (assignment.quantity ?? 0);
+      }
+      setInventoryQuantities(nextQuantities);
     } catch (caught) {
       setInventoryQuantities({});
       setInventoryLoadError(true);
@@ -182,8 +203,12 @@ export function TransfersManagement() {
     async (
       nextPage = page,
       nextPageSize = pageSize,
-      nextBranchId = branchId,
+      nextTargetType = targetType,
+      nextTargetId = targetId,
+      nextSourceInventoryId = sourceInventoryId,
       nextProductId = productId,
+      nextDateFrom = dateFrom,
+      nextDateTo = dateTo,
     ) => {
       if (!token) {
         setIsLoading(false);
@@ -198,8 +223,14 @@ export function TransfersManagement() {
         const result = await listTransfers(token, {
           page: nextPage,
           limit: nextPageSize,
-          branchId: nextBranchId,
+          targetType: nextTargetType,
+          targetId: nextTargetId,
+          sourceId: nextSourceInventoryId,
           productId: nextProductId,
+          ...(nextDateFrom
+            ? { DateFrom: toDateBoundary(nextDateFrom, false) }
+            : {}),
+          ...(nextDateTo ? { DateTo: toDateBoundary(nextDateTo, true) } : {}),
         });
         if (requestId !== listRequestId.current) return;
         setTransfers({
@@ -225,12 +256,16 @@ export function TransfersManagement() {
       }
     },
     [
-      branchId,
+      dateFrom,
+      dateTo,
       handleApiError,
       page,
       pageSize,
       productId,
       products,
+      sourceInventoryId,
+      targetId,
+      targetType,
       t,
       token,
     ],
@@ -243,14 +278,21 @@ export function TransfersManagement() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadTransferPage(page, pageSize, branchId, productId);
-  }, [branchId, loadTransferPage, page, pageSize, productId]);
+    void loadTransferPage(page, pageSize);
+  }, [dateFrom, dateTo, loadTransferPage, page, pageSize, productId, sourceInventoryId, targetId, targetType]);
 
-  function getBranchName(id?: string) {
+  function getTransferTargetName(transfer: TransferItem) {
+    const id =
+      transfer.targetType === "inventory"
+        ? transfer.inventoryId?._id
+        : transfer.branchId?._id;
     return (
-      (id ? branches.find((branch) => branch._id === id)?.name : undefined) ??
-      viewingTransfer?.branchId?.name ??
-      deletingTransfer?.branchId?.name ??
+      (transfer.targetType === "inventory"
+        ? inventories.find((inventory) => inventory._id === id)?.name
+        : branches.find((branch) => branch._id === id)?.name) ??
+      (transfer.targetType === "inventory"
+        ? transfer.inventoryId?.name
+        : transfer.branchId?.name) ??
       t("details.notAvailable")
     );
   }
@@ -286,32 +328,32 @@ export function TransfersManagement() {
       setIsSubmitting(true);
       setError("");
       if (editingTransfer) {
-        await updateTransfer(token, editingTransfer._id, values);
+        await updateTransfer(token, editingTransfer._id, {
+          branchId: values.targetId,
+          productId: values.productId,
+          quantity: values.quantity,
+        });
         setFeedback(t("feedback.updated"));
         setEditorOpen(false);
         setEditingTransfer(null);
-        await loadTransferPage(page, pageSize, branchId, productId);
+        await loadTransferPage(page, pageSize);
       } else {
-        await createTransfer(token, values);
+        if (!values.sourceInventoryId) {
+          setError(t("form.validation.sourceInventoryRequired"));
+          return;
+        }
+        await createTransfer(token, {
+          sourceInventoryId: values.sourceInventoryId,
+          targetType: values.targetType,
+          targetId: values.targetId,
+          productId: values.productId,
+          quantity: values.quantity,
+        });
         setFeedback(t("feedback.created"));
         setEditorOpen(false);
         setPage(1);
-        await loadTransferPage(1, pageSize, branchId, productId);
-        try {
-          const inventoryRecords = await loadInventoryRecords(token);
-          setInventoryQuantities(
-            Object.fromEntries(
-              inventoryRecords.flatMap((record) =>
-                record.product_id
-                  ? [[record.product_id._id, record.total_quantity] as const]
-                  : [],
-              ),
-            ),
-          );
-          setInventoryLoadError(false);
-        } catch {
-          setInventoryLoadError(true);
-        }
+        await loadTransferPage(1, pageSize);
+        await loadLookups();
       }
     } catch (caught) {
       handleApiError(caught, t("feedback.saveError"));
@@ -333,7 +375,7 @@ export function TransfersManagement() {
       const nextPage =
         transfers.items.length === 1 && page > 1 ? page - 1 : page;
       setPage(nextPage);
-      await loadTransferPage(nextPage, pageSize, branchId, productId);
+      await loadTransferPage(nextPage, pageSize);
     } catch (caught) {
       handleApiError(caught, t("feedback.deleteError"));
     } finally {
@@ -360,17 +402,19 @@ export function TransfersManagement() {
   }
 
   function clearFilters() {
-    setBranchId("all");
+    setTargetType("");
+    setTargetId("");
+    setSourceInventoryId("");
     setProductId("all");
+    setDateFrom("");
+    setDateTo("");
     setPage(1);
   }
 
   const canOpenForm =
     canCreate &&
     !isLookupsLoading &&
-    !lookupError &&
-    branches.length > 0 &&
-    products.length > 0;
+    !lookupError;
 
   return (
     <div className="mx-auto w-full max-w-[90rem] space-y-6">
@@ -407,7 +451,7 @@ export function TransfersManagement() {
               type="button"
               variant="outline"
               onClick={() =>
-                void loadTransferPage(page, pageSize, branchId, productId)
+                void loadTransferPage(page, pageSize)
               }
             >
               {t("actions.retry")}
@@ -436,6 +480,21 @@ export function TransfersManagement() {
           {t("feedback.loadingOptions")}
         </p>
       )}
+      {!isLookupsLoading && !lookupError && inventories.length === 0 && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("feedback.noInventories")}
+        </p>
+      )}
+      {!isLookupsLoading && !lookupError && branches.length === 0 && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("feedback.noBranches")}
+        </p>
+      )}
+      {!isLookupsLoading && !lookupError && products.length === 0 && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("feedback.noProducts")}
+        </p>
+      )}
       {isDetailLoading && (
         <p role="status" className="text-sm text-muted-foreground">
           {t("feedback.loadingDetails")}
@@ -450,21 +509,47 @@ export function TransfersManagement() {
         <TransfersTable
           transfers={transfers}
           branches={branches}
+          inventories={inventories}
           products={products}
-          branchId={branchId}
+          targetType={targetType}
+          targetId={targetId}
+          sourceInventoryId={sourceInventoryId}
           productId={productId}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
           filtersDisabled={isLoading || isLookupsLoading || Boolean(lookupError)}
           canAdd={canCreate}
           addDisabled={!canOpenForm}
           canEdit={canManage}
           canDelete={canManage}
-          onBranchChange={(id) => {
-            setBranchId(id);
+          onTargetTypeChange={(value) => {
+            setTargetType(value);
+            setTargetId("");
+            setPage(1);
+            setFeedback("");
+          }}
+          onTargetChange={(id) => {
+            setTargetId(id);
+            setPage(1);
+            setFeedback("");
+          }}
+          onSourceInventoryChange={(id) => {
+            setSourceInventoryId(id);
             setPage(1);
             setFeedback("");
           }}
           onProductChange={(id) => {
             setProductId(id);
+            setPage(1);
+            setFeedback("");
+          }}
+          onDateFromChange={(value) => {
+            setDateFrom(value);
+            setPage(1);
+            setFeedback("");
+          }}
+          onDateToChange={(value) => {
+            setDateTo(value);
             setPage(1);
             setFeedback("");
           }}
@@ -496,6 +581,7 @@ export function TransfersManagement() {
         open={editorOpen}
         transfer={editingTransfer}
         branches={branches}
+        inventories={inventories}
         products={products}
         inventoryQuantities={inventoryQuantities}
         isInventoryLoading={isInventoryLoading}
@@ -506,9 +592,9 @@ export function TransfersManagement() {
       />
       <TransferDetailsSheet
         transfer={viewingTransfer}
-        branchName={
+        destinationName={
           viewingTransfer
-            ? getBranchName(viewingTransfer.branchId?._id)
+            ? getTransferTargetName(viewingTransfer)
             : t("details.notAvailable")
         }
         canEdit={canManage}
@@ -525,9 +611,9 @@ export function TransfersManagement() {
       />
       <DeleteTransferSheet
         transfer={deletingTransfer}
-        branchName={
+        destinationName={
           deletingTransfer
-            ? getBranchName(deletingTransfer.branchId?._id)
+            ? getTransferTargetName(deletingTransfer)
             : t("details.notAvailable")
         }
         isDeleting={isDeleting}

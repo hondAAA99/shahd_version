@@ -23,26 +23,32 @@ import { ProductTypesManagement } from "@/features/product-types/components/prod
 import { ProductFormSheet } from "./product-form-sheet";
 import { ProductsTable } from "./products-table";
 
-const pageSizes = [5, 10, 20] as const;
+const pageSizes = [50] as const;
 
-export function ProductsManagement() {
+type ProductsManagementProps = {
+  hideSectionNavigation?: boolean;
+};
+
+export function ProductsManagement({
+  hideSectionNavigation = false,
+}: ProductsManagementProps = {}) {
   const t = useTranslations("products");
   const locale = useLocale();
   const router = useRouter();
   const [section, setSection] = useState<"products" | "types">("products");
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
   const [products, setProducts] = useState<ProductPage>({
     items: [],
     page: 1,
-    pageSize: 5,
+    pageSize: 50,
     totalItems: 0,
     totalPages: 0,
   });
   const [query, setQuery] = useState("");
   const [productTypeId, setProductTypeId] = useState("all");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(5);
+  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(50);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductDetail | null>(null);
   const [viewingProduct, setViewingProduct] = useState<ProductDetail | null>(null);
@@ -71,11 +77,10 @@ export function ProductsManagement() {
       setFeedback(message);
 
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     }
-  }, [logout, router, t, token]);
+  }, [router, t, token]);
 
   const loadProducts = useCallback(
     async (nextPage = page, nextPageSize = pageSize, nextProductTypeId = productTypeId) => {
@@ -100,14 +105,13 @@ export function ProductsManagement() {
         setFeedback(message);
 
         if (error instanceof ApiClientError && error.status === 401) {
-          logout();
-          router.replace("/login");
+          router.replace("/access-denied");
         }
       } finally {
         setIsLoading(false);
       }
     },
-    [logout, page, pageSize, productTypeId, router, t, token],
+    [page, pageSize, productTypeId, router, t, token],
   );
 
   useEffect(() => {
@@ -160,12 +164,16 @@ export function ProductsManagement() {
     try {
       if (editingProduct) {
         const productName = values.productName.trim();
+        const serialNumber = values.serialNumber.trim();
         const update = {
           ...(productName !== editingProduct.productName.trim()
             ? { productName }
             : {}),
           ...(values.productType !== (editingProduct.productType?._id ?? "")
             ? { productType: values.productType }
+            : {}),
+          ...(serialNumber !== editingProduct.serialNumber.trim()
+            ? { serialNumber }
             : {}),
         };
         if (Object.keys(update).length === 0) return;
@@ -193,8 +201,7 @@ export function ProductsManagement() {
       setFeedback(message);
 
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     }
   }
@@ -216,8 +223,7 @@ export function ProductsManagement() {
       setFeedback(message);
 
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     }
   }
@@ -249,48 +255,66 @@ export function ProductsManagement() {
         )}
       </header>
 
-      <div role="tablist" aria-label={t("sections.label")} className="flex gap-1 overflow-x-auto border-b border-border">
-        {sections.map((item, index) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={section === item}
-            id={`products-tab-${item}`}
-            onClick={() => setSection(item)}
-            onKeyDown={(event) => {
-              const isNextKey = event.key === (locale === "ar" ? "ArrowLeft" : "ArrowRight");
-              const isPreviousKey = event.key === (locale === "ar" ? "ArrowRight" : "ArrowLeft");
-              const nextIndex = isNextKey
-                ? (index + 1) % sections.length
-                : isPreviousKey
-                  ? (index - 1 + sections.length) % sections.length
-                  : event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? sections.length - 1
-                      : null;
-              if (nextIndex !== null) {
-                event.preventDefault();
-                setSection(sections[nextIndex]);
-                event.currentTarget.parentElement
-                  ?.querySelectorAll<HTMLButtonElement>("[role=\"tab\"]")[nextIndex]
-                  ?.focus();
-              }
-            }}
-            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
-              section === item
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {t(`sections.${item}` as "sections.products" | "sections.types")}
-          </button>
-        ))}
-      </div>
+      {!hideSectionNavigation && (
+        <div
+          role="tablist"
+          aria-label={t("sections.label")}
+          className="flex gap-1 overflow-x-auto border-b border-border"
+        >
+          {sections.map((item, index) => (
+            <button
+              key={item}
+              type="button"
+              role="tab"
+              aria-selected={section === item}
+              id={`products-tab-${item}`}
+              onClick={() => setSection(item)}
+              onKeyDown={(event) => {
+                const isNextKey =
+                  event.key === (locale === "ar" ? "ArrowLeft" : "ArrowRight");
+                const isPreviousKey =
+                  event.key === (locale === "ar" ? "ArrowRight" : "ArrowLeft");
+                const nextIndex = isNextKey
+                  ? (index + 1) % sections.length
+                  : isPreviousKey
+                    ? (index - 1 + sections.length) % sections.length
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? sections.length - 1
+                        : null;
+                if (nextIndex !== null) {
+                  event.preventDefault();
+                  setSection(sections[nextIndex]);
+                  event.currentTarget.parentElement
+                    ?.querySelectorAll<HTMLButtonElement>("[role=\"tab\"]")[
+                      nextIndex
+                    ]
+                    ?.focus();
+                }
+              }}
+              className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+                section === item
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t(`sections.${item}` as "sections.products" | "sections.types")}
+            </button>
+          ))}
+        </div>
+      )}
 
       {section === "products" ? (
-        <section role="tabpanel" id="products-panel-products" aria-labelledby="products-tab-products" tabIndex={0} className="space-y-4">
+        <section
+          role={hideSectionNavigation ? undefined : "tabpanel"}
+          id="products-panel-products"
+          aria-labelledby={
+            hideSectionNavigation ? undefined : "products-tab-products"
+          }
+          tabIndex={0}
+          className="space-y-4"
+        >
           {feedback && (
             <p role="status" className="text-sm text-success">
               {feedback}
@@ -371,7 +395,14 @@ export function ProductsManagement() {
           />
         </section>
       ) : (
-        <section role="tabpanel" id="products-panel-types" aria-labelledby="products-tab-types" tabIndex={0}>
+        <section
+          role={hideSectionNavigation ? undefined : "tabpanel"}
+          id="products-panel-types"
+          aria-labelledby={
+            hideSectionNavigation ? undefined : "products-tab-types"
+          }
+          tabIndex={0}
+        >
           <ProductTypesManagement hideHeader />
         </section>
       )}

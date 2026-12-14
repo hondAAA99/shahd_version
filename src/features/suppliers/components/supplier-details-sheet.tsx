@@ -11,7 +11,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatCurrency } from "@/lib/format";
 import type { SupplierDetail } from "../types/supplier";
 
 type SupplierDetailsSheetProps = {
@@ -69,11 +68,6 @@ export function SupplierDetailsSheet({
                 label={t("table.phoneNumber")}
                 value={detail.supplier.phoneNumber}
                 direction="auto"
-              />
-              <Detail
-                label={t("details.defferedAmount")}
-                value={formatCurrency(detail.account.defferedAmount, locale)}
-                direction="ltr"
               />
             </dl>
             {(canUpdate || canDelete) && (

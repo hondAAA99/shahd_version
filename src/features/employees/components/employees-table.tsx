@@ -13,6 +13,7 @@ import {
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CategoryBadge, StatusBadge } from "@/components/ui/list-value-badge";
 import type { Branch } from "@/features/branches/types/branch";
 import type {
   EmployeeItem,
@@ -43,6 +44,7 @@ const employeeRoles: EmployeeRole[] = [
   "inventory-man",
   "cashier",
   "sales-man",
+  "maintenance-worker",
 ];
 
 export function EmployeesTable({
@@ -256,20 +258,16 @@ export function EmployeesTable({
                     <td dir="ltr" data-column-align="center" className="break-all px-5 py-4 text-muted-foreground">
                       {employee.email}
                     </td>
-                    <td className="px-5 py-4">{t(`roles.${employee.role}`)}</td>
+                    <td className="px-5 py-4">
+                      <CategoryBadge>{t(`roles.${employee.role}`)}</CategoryBadge>
+                    </td>
                     <td className="px-5 py-4">
                       {branchNames.get(employee.branchId) || t("notAvailable")}
                     </td>
                     <td className="px-5 py-4">
-                      <span
-                        className={
-                          employee.active
-                            ? "inline-flex rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success"
-                            : "inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
-                        }
-                      >
+                      <StatusBadge status={employee.active ? "active" : "inactive"}>
                         {t(employee.active ? "status.active" : "status.inactive")}
-                      </span>
+                      </StatusBadge>
                     </td>
                     <td data-column-align="actions" className="px-2 py-3">{actions(employee)}</td>
                   </tr>
@@ -292,7 +290,7 @@ export function EmployeesTable({
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
-                  {[5, 10, 20].map((pageSize) => (
+                  {[50].map((pageSize) => (
                     <option key={pageSize} value={pageSize}>
                       {pageSize}
                     </option>

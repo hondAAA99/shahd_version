@@ -1,12 +1,16 @@
 export interface Expense {
   _id: string;
   expenseName: string;
-  expenseDetail: string;
+  expenseDetail?: string;
   price: number;
-  timestamp: string;
+  createdAt: string;
+  deferredDate?: string;
 }
 
-export type ExpenseInput = Omit<Expense, "_id">;
+export type ExpenseInput = Pick<Expense, "expenseName" | "price"> & {
+  expenseDetail?: string;
+  timestamp: string;
+};
 
 export type ExpensePage = {
   meta: {
@@ -21,7 +25,8 @@ export type ExpensePage = {
 export type ExpenseListParams = {
   page: number;
   limit: number;
-  timestamp?: string;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 export type DeferredExpenseStatus = "pending" | "paid";

@@ -15,7 +15,7 @@ import type { TransferItem } from "../types/transfer";
 
 type DeleteTransferSheetProps = {
   transfer: TransferItem | null;
-  branchName: string;
+  destinationName: string;
   isDeleting: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -23,7 +23,7 @@ type DeleteTransferSheetProps = {
 
 export function DeleteTransferSheet({
   transfer,
-  branchName,
+  destinationName,
   isDeleting,
   onOpenChange,
   onConfirm,
@@ -61,7 +61,7 @@ export function DeleteTransferSheet({
               product:
                 transfer?.productId?.productName ??
                 t("details.notAvailable"),
-              branch: branchName,
+              destination: destinationName,
             })}
           </SheetDescription>
         </SheetHeader>

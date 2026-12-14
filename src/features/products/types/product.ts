@@ -21,6 +21,7 @@ export type CreateProductRequest = {
 export type UpdateProductRequest = {
   productName?: string;
   productType?: string;
+  serialNumber?: string;
 };
 
 export type ProductFormValues = {

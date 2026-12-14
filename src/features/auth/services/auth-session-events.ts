@@ -1,1 +1,1 @@
-export const AUTH_SESSION_REJECTED_EVENT = "pos:auth-session-rejected";
+export const AUTHORIZATION_DENIED_EVENT = "pos:authorization-denied";

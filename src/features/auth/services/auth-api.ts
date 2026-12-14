@@ -17,6 +17,7 @@ export function normalizeAuthRole(value: string | undefined): AuthUser["role"] |
     case "inventory-man":
     case "cashier":
     case "salesman":
+    case "maintenance-worker":
       return value;
     case "salesMan":
       return "salesman";
@@ -132,7 +133,10 @@ export async function loginWithBackend(credentials: LoginCredentials): Promise<{
 
 export async function logoutFromBackend(token: string): Promise<void> {
   try {
-    await apiClient.post<{ message?: string }>("/logout", undefined, { token });
+    await apiClient.post<{ message?: string }>("/logout", undefined, {
+      token,
+      skipAuthorizationRedirect: true,
+    });
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
       return;

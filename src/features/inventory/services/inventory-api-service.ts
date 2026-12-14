@@ -144,7 +144,7 @@ export async function createInventoryStock(
   token: string,
   request: AddStockDto,
 ): Promise<{ message: string }> {
-  return apiClient.post<{ message: string }>('inventory/stocks/all', request, {
+  return apiClient.post<{ message: string }>('inventory/stocks', request, {
     token,
   })
 }

@@ -18,7 +18,6 @@ import {
   deleteSupplierTransaction,
   getSupplierDeposit,
   getSupplierTransaction,
-  listAllSupplierDeposits,
   listSupplierDeposits,
   listSupplierTransactions,
   createSupplierDeposit,
@@ -33,7 +32,6 @@ import {
 } from "../services/supplier-permissions";
 import type {
   SupplierDepositDetail,
-  SupplierDepositListItem,
   SupplierFinancialRecord,
   SupplierFinancialSupplier,
   SupplierRecordPage,
@@ -47,10 +45,10 @@ import {
 import { SupplierRecordDetailsSheet } from "./supplier-record-details-sheet";
 import { SupplierRecordDeleteSheet } from "./supplier-record-delete-sheet";
 
-const pageSizes = [5, 10, 20] as const;
+const pageSizes = [50] as const;
 type RecordKind = "deposits" | "transactions";
 const emptyRecords: SupplierRecordPage<SupplierFinancialRecord> = {
-  meta: { totalDoc: 0, currentPage: 1, totalPages: 0, limit: 5 },
+  meta: { totalDoc: 0, currentPage: 1, totalPages: 0, limit: 50 },
   data: [],
 };
 const noPermissions = {
@@ -140,7 +138,7 @@ export function SupplierFinancialRecordsManagement({
   const t = useTranslations("supplierRecords");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const role: SupplierRole | null =
     user?.role === "admin" || user?.role === "inventory-man"
       ? user.role
@@ -149,15 +147,15 @@ export function SupplierFinancialRecordsManagement({
   const canManage = Boolean(role === "admin");
   const [suppliers, setSuppliers] = useState<SupplierListItem[]>([]);
   const [supplierId, setSupplierId] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(5);
+  const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(50);
   const [result, setResult] =
     useState<SupplierRecordPage<SupplierFinancialRecord>>(emptyRecords);
   const [isLoading, setIsLoading] = useState(true);
   const [isSuppliersLoading, setIsSuppliersLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isLoadingDepositOptions, setIsLoadingDepositOptions] = useState(false);
-  const [depositOptions, setDepositOptions] = useState<SupplierDepositListItem[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState("");
   const [supplierError, setSupplierError] = useState("");
@@ -184,11 +182,10 @@ export function SupplierFinancialRecordsManagement({
             : fallback,
       );
       if (unauthorized) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   const loadSuppliers = useCallback(async () => {
@@ -215,8 +212,7 @@ export function SupplierFinancialRecordsManagement({
             : t("feedback.suppliersError"),
         );
         if (unauthorized) {
-          logout();
-          router.replace("/login");
+          router.replace("/access-denied");
         }
       }
     } finally {
@@ -224,13 +220,15 @@ export function SupplierFinancialRecordsManagement({
         setIsSuppliersLoading(false);
       }
     }
-  }, [logout, router, t, token]);
+  }, [router, t, token]);
 
   const loadRecords = useCallback(
     async (
       nextPage = page,
       nextPageSize = pageSize,
       nextSupplierId = supplierId,
+      nextDateFrom = dateFrom,
+      nextDateTo = dateTo,
     ) => {
       const requestId = ++recordRequestId.current;
       if (!token) {
@@ -270,6 +268,8 @@ export function SupplierFinancialRecordsManagement({
             ...(nextSupplierId !== "all"
               ? { supplierId: nextSupplierId }
               : {}),
+            ...(nextDateFrom ? { DateFrom: nextDateFrom } : {}),
+            ...(nextDateTo ? { DateTo: nextDateTo } : {}),
           });
           const details = await Promise.all(
             response.data.map(({ _id }) =>
@@ -291,7 +291,18 @@ export function SupplierFinancialRecordsManagement({
         if (requestId === recordRequestId.current) setIsLoading(false);
       }
     },
-    [handleApiError, kind, page, pageSize, supplierId, suppliers, t, token],
+    [
+      dateFrom,
+      dateTo,
+      handleApiError,
+      kind,
+      page,
+      pageSize,
+      supplierId,
+      suppliers,
+      t,
+      token,
+    ],
   );
 
   useEffect(() => {
@@ -302,26 +313,13 @@ export function SupplierFinancialRecordsManagement({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadRecords(page, pageSize, supplierId);
-  }, [loadRecords, page, pageSize, supplierId]);
+  }, [dateFrom, dateTo, loadRecords, page, pageSize, supplierId]);
 
-  async function openCreate() {
+  function openCreate() {
     if (!permissions.canCreate || suppliers.length === 0) return;
     setEditingRecord(null);
     setFeedback("");
     setError("");
-    if (kind === "transactions") {
-      if (!token) return;
-      try {
-        setIsLoadingDepositOptions(true);
-        const deposits = await listAllSupplierDeposits(token);
-        setDepositOptions(deposits);
-      } catch (caught) {
-        handleApiError(caught, t("feedback.loadError"));
-        return;
-      } finally {
-        setIsLoadingDepositOptions(false);
-      }
-    }
     setEditorOpen(true);
   }
 
@@ -360,7 +358,7 @@ export function SupplierFinancialRecordsManagement({
         });
       } else {
         await createSupplierTransaction(token, {
-          nextDepositId: values.nextDepositId,
+          supplierId: values.supplierId,
           depositAmount: String(values.amount),
           comments: values.comments,
         });
@@ -412,7 +410,9 @@ export function SupplierFinancialRecordsManagement({
   const totalItems = result.meta.totalDoc;
   const start = totalItems === 0 ? 0 : (result.meta.currentPage - 1) * result.meta.limit + 1;
   const end = Math.min(result.meta.currentPage * result.meta.limit, totalItems);
-  const hasActiveFilter = supplierId !== "all";
+  const hasActiveFilter =
+    supplierId !== "all" ||
+    (kind === "transactions" && Boolean(dateFrom || dateTo));
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -431,7 +431,6 @@ export function SupplierFinancialRecordsManagement({
             onClick={openCreate}
             disabled={
               isSuppliersLoading ||
-              isLoadingDepositOptions ||
               Boolean(supplierError) ||
               suppliers.length === 0
             }
@@ -503,6 +502,42 @@ export function SupplierFinancialRecordsManagement({
                 ))}
               </select>
             </label>
+            {kind === "transactions" && (
+              <>
+                <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 sm:w-fit">
+                  <span className="shrink-0 text-sm text-muted-foreground">
+                    {t("filters.dateFrom")}
+                  </span>
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    max={dateTo || undefined}
+                    onChange={(event) => {
+                      setDateFrom(event.currentTarget.value);
+                      setPage(1);
+                    }}
+                    aria-label={t("filters.dateFrom")}
+                    className="min-w-0 bg-transparent py-2 text-sm text-foreground outline-none"
+                  />
+                </label>
+                <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 sm:w-fit">
+                  <span className="shrink-0 text-sm text-muted-foreground">
+                    {t("filters.dateTo")}
+                  </span>
+                  <input
+                    type="date"
+                    value={dateTo}
+                    min={dateFrom || undefined}
+                    onChange={(event) => {
+                      setDateTo(event.currentTarget.value);
+                      setPage(1);
+                    }}
+                    aria-label={t("filters.dateTo")}
+                    className="min-w-0 bg-transparent py-2 text-sm text-foreground outline-none"
+                  />
+                </label>
+              </>
+            )}
             {hasActiveFilter && (
               <Button
                 type="button"
@@ -510,6 +545,8 @@ export function SupplierFinancialRecordsManagement({
                 className="self-start sm:self-auto"
                 onClick={() => {
                   setSupplierId("all");
+                  setDateFrom("");
+                  setDateTo("");
                   setPage(1);
                 }}
               >
@@ -717,7 +754,7 @@ export function SupplierFinancialRecordsManagement({
                   type="button"
                   className="mt-5"
                   onClick={openCreate}
-                  disabled={suppliers.length === 0 || isLoadingDepositOptions}
+                  disabled={suppliers.length === 0}
                 >
                   <Plus aria-hidden="true" />
                   {t(kind === "deposits" ? "actions.addDeposit" : "actions.addTransaction")}
@@ -734,7 +771,6 @@ export function SupplierFinancialRecordsManagement({
         open={editorOpen}
         record={editingRecord}
         suppliers={suppliers}
-        deposits={depositOptions}
         isSubmitting={isSubmitting}
         onOpenChange={(open) => {
           setEditorOpen(open);

@@ -22,10 +22,18 @@ type PopulatedStock = {
   quantity?: number;
 };
 
+type PopulatedInventory = {
+  _id: string;
+  name?: string | null;
+};
+
 type InventoryStockApiItem = {
   _id: string;
   stockId?: string | PopulatedStock | null;
   stock?: string | PopulatedStock | null;
+  inventoryId?: string | PopulatedInventory | null;
+  inventory?: string | PopulatedInventory | null;
+  inventoryName?: string | null;
   productId?: string | PopulatedProduct | null;
   inventoryQuantity?: number;
   quantity?: number;
@@ -74,11 +82,28 @@ function mapInventoryStock(
           ? assignment.stock
           : assignment.stock?._id) ??
         "";
+  const relatedInventory =
+    assignment.inventoryId &&
+    typeof assignment.inventoryId !== "string"
+      ? assignment.inventoryId
+      : assignment.inventory &&
+            typeof assignment.inventory !== "string"
+          ? assignment.inventory
+          : null;
+  const inventoryId =
+    typeof assignment.inventoryId === "string"
+      ? assignment.inventoryId
+      : assignment.inventoryId?._id ??
+          (typeof assignment.inventory === "string"
+            ? assignment.inventory
+            : assignment.inventory?._id);
   const product = getProduct(assignment, relatedStock);
 
   return {
     _id: assignment._id,
     stockId,
+    inventoryId,
+    inventoryName: assignment.inventoryName ?? relatedInventory?.name ?? undefined,
     status: assignment.status,
     quantity:
       assignment.inventoryQuantity ??
@@ -86,6 +111,7 @@ function mapInventoryStock(
       relatedStock?.inventoryQuantity ??
       relatedStock?.quantity ??
       relatedStock?.total_quantity,
+    productId: product?._id,
     productName: product?.productName ?? product?.name ?? undefined,
     serialNumber:
       product?.serialNumber ?? product?.productSerialNumber ?? undefined,
@@ -94,17 +120,24 @@ function mapInventoryStock(
 
 export async function listInventoryStocks(
   token: string,
-  inventoryId: string,
-  params: { page: number; limit: number; status?: StockStatus },
+  params: {
+    page: number;
+    limit: number;
+    inventoryId?: string;
+    status?: StockStatus;
+    stockId?: string;
+  },
 ): Promise<InventoryStockPage> {
   const response = await apiClient.get<InventoryStockListApiResponse>(
-    `/inventory/${inventoryId}/stock/`,
+    "/inventory/stock",
     {
       token,
       params: {
         page: params.page,
         limit: params.limit,
+        ...(params.inventoryId ? { inventoryId: params.inventoryId } : {}),
         ...(params.status ? { status: params.status } : {}),
+        ...(params.stockId ? { stockId: params.stockId } : {}),
       },
     },
   );
@@ -118,51 +151,35 @@ export async function listInventoryStocks(
   };
 }
 
-export async function getAllInventoryStocks(
+export async function getInventoryStock(
   token: string,
-  inventoryId: string,
-  status?: StockStatus,
-): Promise<InventoryStockRecord[]> {
-  const firstPage = await listInventoryStocks(token, inventoryId, {
-    page: 1,
-    limit: 100,
-    ...(status ? { status } : {}),
-  });
-  const records = [...firstPage.items];
-
-  for (let page = 2; page <= firstPage.totalPages; page += 1) {
-    const result = await listInventoryStocks(token, inventoryId, {
-      page,
-      limit: 100,
-      ...(status ? { status } : {}),
-    });
-    records.push(...result.items);
-  }
-
-  return records;
+  id: string,
+): Promise<InventoryStockRecord> {
+  const response = await apiClient.get<InventoryStockApiItem>(
+    `/inventory/stock/${id}`,
+    { token },
+  );
+  return mapInventoryStock(response);
 }
 
 export async function addInventoryStock(
   token: string,
-  inventoryId: string,
-  stockId: string,
-  inventoryQuantity: number,
+  request: { stockId: string; inventoryId: string; quantity: number },
 ): Promise<{ message: string }> {
   return apiClient.post<{ message: string }>(
-    `/inventory/${inventoryId}/stock/${stockId}`,
-    { inventoryQuantity },
+    "/inventory/stock",
+    request,
     { token },
   );
 }
 
 export async function updateInventoryStockAssignment(
   token: string,
-  inventoryId: string,
   assignmentId: string,
   status: StockStatus,
 ): Promise<InventoryStockRecord> {
   return apiClient.patch<InventoryStockRecord>(
-    `/inventory/${inventoryId}/stock/${assignmentId}`,
+    `/inventory/stock/${assignmentId}`,
     { status },
     { token },
   );
@@ -170,11 +187,10 @@ export async function updateInventoryStockAssignment(
 
 export async function deleteInventoryStockAssignment(
   token: string,
-  inventoryId: string,
   assignmentId: string,
 ): Promise<{ message: string }> {
   return apiClient.del<{ message: string }>(
-    `/inventory/${inventoryId}/stock/${assignmentId}`,
+    `/inventory/stock/${assignmentId}`,
     { token },
   );
 }

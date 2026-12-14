@@ -87,7 +87,14 @@ export function resolveStockHistoryProduct(
 
 export async function listStockHistory(
   token: string,
-  params: { page: number; limit: number; productId?: string },
+  params: {
+    page: number;
+    limit: number;
+    productId?: string;
+    supplierId?: string;
+    DateFrom?: string;
+    DateTo?: string;
+  },
 ): Promise<StockHistoryPage> {
   const response = await apiClient.get<StockHistoryListApiResponse>(
     "/inventory/history",
@@ -97,6 +104,9 @@ export async function listStockHistory(
         page: params.page,
         limit: params.limit,
         ...(params.productId ? { productId: params.productId } : {}),
+        ...(params.supplierId ? { supplierId: params.supplierId } : {}),
+        ...(params.DateFrom ? { DateFrom: params.DateFrom } : {}),
+        ...(params.DateTo ? { DateTo: params.DateTo } : {}),
       },
     },
   );
@@ -119,26 +129,4 @@ export async function getStockHistoryItem(
     { token },
   );
   return mapStockHistoryItem(response);
-}
-
-export function filterStockHistory(
-  history: StockHistoryItem[],
-  query: string,
-  productId: string,
-): StockHistoryItem[] {
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-
-  return history.filter((record) => {
-    const matchesQuery =
-      !normalizedQuery ||
-      Boolean(
-        record.productId?.productName
-          ?.toLocaleLowerCase()
-          .includes(normalizedQuery),
-      );
-    const matchesProduct =
-      productId === "all" || record.productId?._id === productId;
-
-    return matchesQuery && matchesProduct;
-  });
 }

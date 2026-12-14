@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusBadge } from "@/components/ui/list-value-badge";
 import { formatCurrency, formatNumber } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 import type { ProductDetail } from "@/features/products/types/product";
@@ -122,21 +123,10 @@ export function StockTable({
   }
 
   function statusBadge(stock: StockRecord) {
-    const statusClassName: Record<StockStatus, string> = {
-      "in-stock":
-        "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-      "out-of-stock":
-        "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-      concluding:
-        "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300",
-    };
-
     return stock.status ? (
-      <span
-        className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${statusClassName[stock.status]}`}
-      >
+      <StatusBadge status={stock.status}>
         {t(`status.${stock.status}`)}
-      </span>
+      </StatusBadge>
     ) : (
       <span className="text-muted-foreground">{t("details.notAvailable")}</span>
     );
@@ -373,7 +363,7 @@ export function StockTable({
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
-                  {[5, 10, 20].map((pageSize) => (
+                  {[50].map((pageSize) => (
                     <option key={pageSize} value={pageSize}>
                       {pageSize}
                     </option>

@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "@/i18n/navigation";
 import {
   buildAuthUserFromToken,
   clearAuthToken,
@@ -19,7 +20,7 @@ import {
   persistAuthToken,
   persistAuthUser,
 } from "../services/auth-api";
-import { AUTH_SESSION_REJECTED_EVENT } from "../services/auth-session-events";
+import { AUTHORIZATION_DENIED_EVENT } from "../services/auth-session-events";
 import { isDevelopmentAdminEntryEnabled } from "../services/development-admin-entry";
 import type {
   AuthSession,
@@ -83,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -138,21 +140,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [isDevelopmentAdmin]);
 
   useEffect(() => {
-    function handleRejectedSession() {
-      clearAuthToken();
-      clearLegacySession();
-      clearSessionCookie();
-      setUser(null);
-      setToken(null);
+    function handleAuthorizationDenied() {
+      router.replace("/access-denied");
     }
 
-    window.addEventListener(AUTH_SESSION_REJECTED_EVENT, handleRejectedSession);
+    window.addEventListener(
+      AUTHORIZATION_DENIED_EVENT,
+      handleAuthorizationDenied,
+    );
     return () =>
       window.removeEventListener(
-        AUTH_SESSION_REJECTED_EVENT,
-        handleRejectedSession,
+        AUTHORIZATION_DENIED_EVENT,
+        handleAuthorizationDenied,
       );
-  }, []);
+  }, [router]);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
     const response = await loginWithBackend(credentials);

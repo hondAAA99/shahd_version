@@ -16,19 +16,17 @@ export function generateStaticParams() {
     .filter(
       (item) =>
         item.href !== "/dashboard" &&
-        item.href !== "/products" &&
         item.href !== "/inventory" &&
         item.href !== "/branch-inventory" &&
-        item.href !== "/stock-history" &&
-        item.href !== "/stock-transfers" &&
         item.href !== "/branches" &&
         item.href !== "/suppliers" &&
-        item.href !== "/supplier-transactions" &&
         item.href !== "/employees" &&
         item.href !== "/sales" &&
         item.href !== "/clients" &&
         item.href !== "/wallets" &&
         item.href !== "/expenses" &&
+        item.href !== "/maintenance" &&
+        item.href !== "/maintenance/cashier" &&
         item.href !== "/cashier/dashboard",
     )
     .map((item) => ({

@@ -5,8 +5,11 @@ export type InventoryStockStatus = StockStatus;
 export type InventoryStockRecord = {
   _id: string;
   stockId: string;
+  inventoryId?: string;
+  inventoryName?: string;
   status: InventoryStockStatus;
   quantity?: number;
+  productId?: string;
   productName?: string;
   serialNumber?: string;
 };

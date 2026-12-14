@@ -115,10 +115,6 @@
         "label": "Suppliers",
         "description": "Manage supplier contact details and account information."
       },
-      "supplierTransactions": {
-        "label": "Supplier transactions",
-        "description": "Review and manage payments made to suppliers."
-      },
       "supplierDeposits": {
         "label": "Supplier deposit dates",
         "description": "Track scheduled supplier deposits and their amounts."
@@ -130,6 +126,10 @@
       "employees": {
         "label": "Employees",
         "description": "Manage employee accounts and review your own session."
+      },
+      "employeeDashboard": {
+        "label": "Employee management",
+        "description": "Review employee sessions and related records."
       },
       "salesDashboard": {
         "label": "Sales dashboard",
@@ -153,8 +153,686 @@
       },
       "maintenanceManagement": {
         "label": "Maintenance management",
-        "description": "Maintenance tools will be implemented in a future step."
+        "description": "Manage spare parts and maintenance records."
+      },
+      "maintenanceCashierDashboard": {
+        "label": "Maintenance orders",
+        "description": "Review your branch's maintenance orders and start a repair."
       }
+    }
+  },
+  "maintenanceSpares": {
+    "title": "Spares list",
+    "description": "Manage spare parts and their prices.",
+    "tabs": {
+      "label": "Maintenance management sections",
+      "orders": "Maintenance orders",
+      "statistics": "Maintenance statistics",
+      "spares": "Spares"
+    },
+    "actions": {
+      "createSpare": "Create spare",
+      "edit": "Edit",
+      "delete": "Delete",
+      "viewNamed": "View {name}",
+      "editNamed": "Edit {name}",
+      "deleteNamed": "Delete {name}",
+      "clearSearch": "Clear search",
+      "close": "Close",
+      "cancel": "Cancel",
+      "saveChanges": "Save changes",
+      "saving": "Saving…"
+    },
+    "search": {
+      "label": "Search spares",
+      "placeholder": "Search by spare name"
+    },
+    "resultsCount": "{count, plural, one {{count, number, western} spare} other {{count, number, western} spares}}",
+    "table": {
+      "name": "Name",
+      "price": "Price",
+      "actions": "Actions"
+    },
+    "pagination": {
+      "showing": "Showing {start}–{end} of {total}",
+      "pageSize": "Rows per page",
+      "page": "Page {page} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "empty": {
+      "noMatchesTitle": "No matching spares",
+      "noMatchesDescription": "Try a different search or clear the search field.",
+      "noRecordsTitle": "No spares yet",
+      "noRecordsDescription": "Create a spare to start building your list."
+    },
+    "form": {
+      "createTitle": "Create spare",
+      "editTitle": "Update spare",
+      "createDescription": "Enter the spare name and price.",
+      "editDescription": "Update the spare name and price.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Enter spare name",
+      "priceLabel": "Price (EGP)",
+      "pricePlaceholder": "Enter price",
+      "validation": {
+        "nameRequired": "Enter a spare name.",
+        "priceInvalid": "Enter a valid price of zero or more.",
+        "noChanges": "Change the name or price before saving."
+      }
+    },
+    "details": {
+      "description": "Spare information"
+    },
+    "delete": {
+      "title": "Delete spare?",
+      "description": "This will remove “{name}” from the spares list. This action cannot be undone."
+    },
+    "feedback": {
+      "loading": "Loading spares…",
+      "loadingDetails": "Loading spare details…",
+      "created": "Spare created.",
+      "updated": "Spare updated.",
+      "deleted": "Spare deleted.",
+      "loadError": "Spares could not be loaded.",
+      "detailsError": "Spare details could not be loaded.",
+      "saveError": "The spare could not be saved.",
+      "deleteError": "The spare could not be deleted.",
+      "unauthorized": "Your session has expired. Please sign in again."
+    }
+  },
+  "maintenanceStatistics": {
+    "title": "Maintenance statistics",
+    "description": "All totals and breakdowns reflect the selected date, branch, maintenance worker, and status filters.",
+    "dateBasis": "Orders are grouped by completion date. Costs use the amounts recorded on each order.",
+    "filters": {
+      "from": "Completed from",
+      "to": "Completed to",
+      "branch": "Branch",
+      "allBranches": "All branches",
+      "worker": "Maintenance worker",
+      "allWorkers": "All maintenance workers",
+      "status": "Status",
+      "allStatuses": "All statuses"
+    },
+    "overview": {
+      "title": "Overview",
+      "totalOrders": "Completed orders",
+      "spareCost": "Spare cost",
+      "workerCost": "Worker cost"
+    },
+    "tables": {
+      "breakdownTitle": "Branch and maintenance-worker breakdown"
+    },
+    "table": {
+      "entityType": "Type",
+      "entityName": "Name",
+      "branch": "Branch",
+      "worker": "Maintenance worker",
+      "orders": "Orders",
+      "statuses": "Status breakdown",
+      "spareCost": "Spare cost",
+      "workerCost": "Worker cost"
+    },
+    "status": {
+      "pending": "Pending",
+      "inProgress": "In progress",
+      "completed": "Completed",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "pagination": {
+      "showing": "Showing {start}–{end} of {total}",
+      "pageSize": "Rows per page",
+      "page": "Page {page} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "states": {
+      "loading": "Loading maintenance statistics…",
+      "loadError": "Maintenance statistics could not be loaded.",
+      "unauthorized": "Your session has expired. Please sign in again.",
+      "invalidRange": "The start date must be on or before the end date.",
+      "optionsError": "Branch and maintenance-worker filters could not be loaded.",
+      "empty": "No maintenance orders match the selected filters."
+    },
+    "actions": {
+      "clearFilters": "Clear filters",
+      "retry": "Retry"
+    }
+  },
+  "maintenanceOrders": {
+    "title": "Maintenance orders",
+    "description": "Review and manage phone repair orders.",
+    "prototypeNotice": "Existing repairs load from the server. New repairs created here are kept in page memory until the create API is available.",
+    "actions": {
+      "repair": "Repair",
+      "create": "Create repair",
+      "update": "Update",
+      "delete": "Delete",
+      "viewNamed": "View repair {repairNumber}",
+      "updateNamed": "Update repair {repairNumber}",
+      "deleteNamed": "Delete repair {repairNumber}",
+      "clearFilters": "Clear filters",
+      "retry": "Retry",
+      "saving": "Saving…",
+      "deleting": "Deleting…",
+      "cancel": "Cancel",
+      "saveChanges": "Save changes",
+      "close": "Close"
+    },
+    "fields": {
+      "repairNumber": "Repair number",
+      "spare": "Spare name",
+      "quantity": "Quantity",
+      "cost": "Cost",
+      "workerCost": "Worker cost",
+      "workerName": "Worker name",
+      "clientPhoneNumber": "Client phone number",
+      "clientName": "Client name",
+      "phoneName": "Phone name",
+      "comments": "Comments",
+      "branch": "Branch",
+      "status": "Status",
+      "date": "Date"
+    },
+    "table": {
+      "actions": "Actions"
+    },
+    "search": {
+      "label": "Search maintenance orders",
+      "placeholder": "Search by client phone or repair number"
+    },
+    "filters": {
+      "spare": "Spare",
+      "allSpares": "All spares",
+      "branch": "Branch",
+      "allBranches": "All branches",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "dateFrom": "From",
+      "dateTo": "To"
+    },
+    "status": {
+      "pending": "Pending",
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "delivered": "Delivered"
+    },
+    "resultsCount": "{count, plural, one {{count, number, western} order} other {{count, number, western} orders}}",
+    "pagination": {
+      "pageSize": "Rows per page",
+      "page": "Page {page} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "form": {
+      "createTitle": "Create repair",
+      "editTitle": "Update repair",
+      "updateQuantityTitle": "Update repair quantity",
+      "createDescription": "Enter the repair details.",
+      "editDescription": "Update the repair details.",
+      "updateQuantityDescription": "Enter the new quantity for this repair.",
+      "selectSpare": "Select a spare",
+      "selectBranch": "Select a branch",
+      "validation": {
+        "selectOptions": "Select a spare and a branch.",
+        "invalidNumbers": "Enter a quantity above zero and valid costs of zero or more.",
+        "invalidQuantity": "Enter a whole quantity of zero or more.",
+        "requiredFields": "Complete all required fields."
+      }
+    },
+    "details": {
+      "description": "Repair order details"
+    },
+    "delete": {
+      "title": "Delete repair?",
+      "description": "This will delete repair {repairNumber}. This action cannot be undone."
+    },
+    "empty": {
+      "noRecordsTitle": "No maintenance orders yet",
+      "noRecordsDescription": "Select Repair to add an order to this prototype.",
+      "noMatchesTitle": "No matching maintenance orders",
+      "noMatchesDescription": "Try different filters or clear the current filters."
+    },
+    "feedback": {
+      "optionsError": "Branches and spares could not be loaded.",
+      "optionsRequired": "Select a spare and branch from the available options.",
+      "loading": "Loading repairs…",
+      "loadingDetails": "Loading repair details…",
+      "loadError": "Repairs could not be loaded.",
+      "detailsError": "Repair details could not be loaded.",
+      "saveError": "The repair quantity could not be updated.",
+      "deleteError": "The repair could not be deleted.",
+      "updated": "Repair quantity updated.",
+      "deleted": "Repair deleted.",
+      "localCreated": "Repair added to this page only.",
+      "localUpdated": "Local repair updated.",
+      "localDeleted": "Local repair removed.",
+      "unauthorized": "Your session has expired. Please sign in again."
+    }
+  },
+  "maintenanceCashier": {
+    "title": "Maintenance orders",
+    "description": "Review maintenance orders for your assigned branch.",
+    "loading": "Loading maintenance orders…",
+    "loadError": "Maintenance orders could not be loaded. Verify your cashier account and assigned branch, then retry.",
+    "emptyTitle": "No maintenance orders",
+    "emptyDescription": "Maintenance orders for your branch will appear here when available.",
+    "noSearchResults": "No maintenance orders match this client phone number.",
+    "optionsError": "Branch spares and maintenance workers could not be loaded.",
+    "detailsError": "Repair details could not be loaded.",
+    "operationSuccess": "Repair status updated.",
+    "operationError": "The repair operation could not be completed.",
+    "repairAdded": "Repair {repairNumber} has been added.",
+    "clientDetailsTitle": "Client data",
+    "clientDataComplete": "The client already has complete data.",
+    "clientDataIncomplete": "The client name is missing. Add the name to complete the client record.",
+    "clientNameMissing": "Not provided",
+    "dialogTitle": "Perform repair",
+    "dialogDescription": "Enter the repair details, then confirm the operation.",
+    "optionsLoading": "Loading branch spares and maintenance workers…",
+    "selectSpare": "Select a spare",
+    "selectWorker": "Select a worker",
+    "sparesUnavailable": "No spare options are available.",
+    "workersUnavailable": "No maintenance workers are available for this branch.",
+    "spareCost": "Spare cost from branch stock: {cost}",
+    "repairCreateError": "The repair could not be created.",
+    "clientCreateError": "The client name could not be saved.",
+    "sessionExpired": "Your session has expired or is not authorized. Sign in again.",
+    "actions": {
+      "performRepair": "Perform repair",
+      "confirm": "Confirm repair",
+      "creatingRepair": "Creating repair…",
+      "createClient": "Save client name",
+      "savingClient": "Saving client…",
+      "done": "Done",
+      "cancel": "Cancel",
+      "complete": "Complete",
+      "cancelOperation": "Cancel repair",
+      "deliver": "Deliver",
+      "retry": "Retry"
+    },
+    "filters": {
+      "searchClientPhone": "Search by client phone number",
+      "spare": "Spare",
+      "allSpares": "All branch spares",
+      "status": "Status",
+      "allStatuses": "All statuses"
+    },
+    "fields": {
+      "cost": "Spare cost",
+      "spareName": "Spare name",
+      "workerCost": "Worker cost",
+      "workerName": "Worker name",
+      "clientName": "Client name",
+      "clientPhoneNumber": "Client phone number",
+      "phoneName": "Phone name",
+      "comments": "Comments"
+    },
+    "successTitle": "Repair added successfully",
+    "validation": {
+      "selectOptions": "Select an available spare and worker.",
+      "invalidWorkerCost": "Enter a valid worker cost of zero or more.",
+      "sparePriceUnavailable": "The selected spare's price is unavailable.",
+      "clientNameRequired": "Enter the client's name.",
+      "requiredFields": "Enter the client's phone number and phone name."
+    }
+  },
+  "maintenanceTransferHistory": {
+    "titles": {
+      "branch": "Branch spare transfer history",
+      "inventory": "Inventory spare transfer history"
+    },
+    "descriptions": {
+      "branch": "Review and manage records of spare transfers from branches.",
+      "inventory": "Review and manage records of spare transfers from inventories."
+    },
+    "locations": {
+      "branch": "Branch",
+      "inventory": "Inventory",
+      "branchName": "Branch: {name}",
+      "inventoryName": "Inventory: {name}"
+    },
+    "fields": {
+      "source": "Source",
+      "target": "Target",
+      "quantity": "Quantity",
+      "timestamp": "Timestamp",
+      "updatedAt": "Updated at",
+      "spare": "Spare",
+      "actions": "Actions"
+    },
+    "filters": {
+      "targetType": "Target type",
+      "allTargetTypes": "All target types",
+      "targetName": "Target name",
+      "allTargets": "All targets",
+      "allSpares": "All spares",
+      "sourceName": "Source",
+      "allSources": "All sources",
+      "dateFrom": "Date from",
+      "dateTo": "Date to",
+      "clear": "Clear filters"
+    },
+    "resultsCount": "{count, plural, one {{count, number, western} transfer} other {{count, number, western} transfers}}",
+    "actions": {
+      "view": "View details",
+      "edit": "Update record",
+      "delete": "Delete record",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "deleting": "Deleting…",
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "close": "Close"
+    },
+    "form": {
+      "title": "Update transfer history",
+      "description": "Update the fields recorded for this transfer.",
+      "selectSpare": "Select a spare",
+      "selectSource": "Select a source",
+      "selectTarget": "Select a target",
+      "validation": {
+        "required": "Select the spare, source, and target, and enter a positive whole quantity."
+      }
+    },
+    "details": {
+      "title": "Transfer history details"
+    },
+    "delete": {
+      "title": "Delete transfer history?",
+      "description": "This history record will be soft-deleted. Stock quantities will not change."
+    },
+    "pagination": {
+      "pageSize": "Rows per page",
+      "page": "Page {page} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "feedback": {
+      "loading": "Loading transfer history…",
+      "loadingDetails": "Loading transfer details…",
+      "unauthorized": "Your session has expired. Sign in again.",
+      "optionsError": "Branches, inventories, or spares could not be loaded.",
+      "loadError": "Transfer history could not be loaded.",
+      "detailsError": "Transfer details could not be loaded.",
+      "updateError": "The transfer history record could not be updated.",
+      "deleteError": "The transfer history record could not be deleted.",
+      "updated": "Transfer history record updated.",
+      "deleted": "Transfer history record deleted.",
+      "empty": "No transfer history records found.",
+      "unavailable": "Not available"
+    }
+  },
+  "maintenanceInventorySpares": {
+    "title": "Inventory spares list",
+    "description": "Review spare quantities and status across inventories.",
+    "missingSpare": "Unavailable spare",
+    "actions": {
+      "restock": "Restock",
+      "transfer": "Transfer",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "viewNamed": "View {name}",
+      "editNamed": "Edit {name}",
+      "deleteNamed": "Delete {name}",
+      "clearFilters": "Clear filters",
+      "saveChanges": "Save changes",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "retry": "Retry"
+    },
+    "search": {
+      "label": "Search inventory spares",
+      "placeholder": "Search by spare name"
+    },
+    "filters": {
+      "spare": "Spare",
+      "allSpares": "All spares",
+      "inventory": "Inventory",
+      "allInventories": "All inventories",
+      "status": "Status",
+      "allStatuses": "All statuses"
+    },
+    "resultsCount": "{count, plural, one {{count, number, western} record} other {{count, number, western} records}}",
+    "table": {
+      "spare": "Spare name",
+      "quantity": "Quantity",
+      "status": "Status",
+      "inventory": "Inventory name",
+      "actions": "Actions"
+    },
+    "pagination": {
+      "showing": "Showing {start}–{end} of {total}",
+      "pageSize": "Rows per page",
+      "page": "Page {page} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "empty": {
+      "noMatchesTitle": "No matching inventory spares",
+      "noMatchesDescription": "Try changing the search or filters.",
+      "noRecordsTitle": "No inventory spares yet",
+      "noRecordsDescription": "Restock a spare to add it to an inventory."
+    },
+    "form": {
+      "restockTitle": "Restock spare",
+      "editTitle": "Update inventory spare",
+      "restockDescription": "Choose a spare and inventory, then enter the quantity to add.",
+      "editDescription": "Update the quantity for this inventory spare.",
+      "spare": "Spare",
+      "selectSpare": "Select a spare",
+      "inventory": "Inventory",
+      "selectInventory": "Select an inventory",
+      "quantity": "Quantity",
+      "loadingOptions": "Loading spares and inventories…",
+      "noSparesAvailable": "No spares are available.",
+      "noInventoriesAvailable": "No inventories are available.",
+      "validation": {
+        "spareRequired": "Select a spare.",
+        "inventoryRequired": "Select an inventory.",
+        "quantityInvalid": "Enter a valid whole-number quantity."
+      }
+    },
+    "transfer": {
+      "title": "Transfer spare",
+      "description": "Choose a destination type, source inventory, spare, and quantity.",
+      "targetType": "Destination type",
+      "targetTypes": {
+        "inventory": "Inventory",
+        "branch": "Branch"
+      },
+      "sourceInventory": "Source inventory",
+      "selectSourceInventory": "Select source inventory",
+      "target": {
+        "inventory": "Target inventory",
+        "branch": "Target branch"
+      },
+      "selectTarget": {
+        "inventory": "Select target inventory",
+        "branch": "Select target branch"
+      },
+      "loadingOptions": "Loading transfer options…",
+      "loadingHistory": "Loading transfer history…",
+      "availableQuantity": "Allowed quantity to transfer: {quantity}",
+      "loadingAvailableQuantity": "Checking allowed quantity…",
+      "availableQuantityError": "Allowed quantity could not be loaded.",
+      "noInventoriesAvailable": "No inventories are available.",
+      "noTargetsAvailable": {
+        "inventory": "No target inventories are available.",
+        "branch": "No target branches are available."
+      },
+      "transferring": "Transferring…",
+      "validation": {
+        "targetTypeRequired": "Choose a destination type.",
+        "sourceRequired": "Select a source inventory.",
+        "targetRequired": "Select a destination.",
+        "spareRequired": "Select a spare.",
+        "quantityInvalid": "Enter a valid whole-number quantity greater than zero."
+      }
+    },
+    "details": {
+      "description": "Inventory spare details",
+      "sparePrice": "Spare price"
+    },
+    "delete": {
+      "title": "Delete inventory spare?",
+      "description": "This will remove {spare} from {inventory}. This action cannot be undone."
+    },
+    "feedback": {
+      "loadingOptions": "Loading spares and inventories…",
+      "optionsError": "Spares or inventories could not be loaded.",
+      "loading": "Loading inventory spares…",
+      "loadingDetails": "Loading inventory spare details…",
+      "loadError": "Inventory spares could not be loaded.",
+      "detailsError": "Inventory spare details could not be loaded.",
+      "saveError": "The inventory spare could not be saved.",
+      "deleteError": "The inventory spare could not be deleted.",
+      "restocked": "Inventory spare restocked.",
+      "updated": "Inventory spare updated.",
+      "deleted": "Inventory spare deleted.",
+      "transferError": "The spare could not be transferred.",
+      "transferredToBranch": "Spare transferred to branch.",
+      "transferredToInventory": "Spare transferred to inventory.",
+      "unauthorized": "Your session has expired. Please sign in again."
+    }
+  },
+  "maintenanceBranchSpares": {
+    "title": "Branch spares list",
+    "description": "Review spare quantities and status across branches.",
+    "missingSpare": "Unavailable spare",
+    "actions": {
+      "restock": "Restock",
+      "transfer": "Transfer stock",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "viewNamed": "View {name}",
+      "editNamed": "Edit {name}",
+      "deleteNamed": "Delete {name}",
+      "clearFilters": "Clear filters",
+      "saveChanges": "Save changes",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "retry": "Retry"
+    },
+    "search": {
+      "label": "Search branch spares",
+      "placeholder": "Search by spare name"
+    },
+    "filters": {
+      "spare": "Spare",
+      "allSpares": "All spares",
+      "branch": "Branch",
+      "allBranches": "All branches",
+      "status": "Status",
+      "allStatuses": "All statuses"
+    },
+    "resultsCount": "{count, plural, one {{count, number, western} record} other {{count, number, western} records}}",
+    "table": {
+      "spare": "Spare name",
+      "quantity": "Quantity",
+      "status": "Status",
+      "branch": "Branch name",
+      "actions": "Actions"
+    },
+    "pagination": {
+      "showing": "Showing {start}–{end} of {total}",
+      "pageSize": "Rows per page",
+      "page": "Page {page} of {total}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "empty": {
+      "noMatchesTitle": "No matching branch spares",
+      "noMatchesDescription": "Try changing the search or filters.",
+      "noRecordsTitle": "No branch spares yet",
+      "noRecordsDescription": "Transfer a spare from a branch to an inventory or another branch."
+    },
+    "form": {
+      "restockTitle": "Restock spare",
+      "editTitle": "Update branch spare",
+      "restockDescription": "Choose a spare and branch, then enter the quantity to add.",
+      "editDescription": "Update the quantity for this branch spare.",
+      "spare": "Spare",
+      "selectSpare": "Select a spare",
+      "branch": "Branch",
+      "selectBranch": "Select a branch",
+      "quantity": "Quantity",
+      "loadingOptions": "Loading spares and branches…",
+      "noSparesAvailable": "No spares are available.",
+      "noBranchesAvailable": "No branches are available.",
+      "validation": {
+        "spareRequired": "Select a spare.",
+        "branchRequired": "Select a branch.",
+        "quantityInvalid": "Enter a valid whole-number quantity."
+      }
+    },
+    "details": {
+      "description": "Branch spare details",
+      "sparePrice": "Spare price"
+    },
+    "delete": {
+      "title": "Delete branch spare?",
+      "description": "This will remove {spare} from {branch}. This action cannot be undone."
+    },
+    "transfer": {
+      "title": "Transfer branch spare",
+      "description": "Choose a destination type, source branch, destination, spare, and quantity.",
+      "targetType": "Destination type",
+      "targetTypes": {
+        "inventory": "Inventory",
+        "branch": "Branch"
+      },
+      "sourceBranch": "Source branch",
+      "selectSourceBranch": "Select source branch",
+      "target": {
+        "inventory": "Target inventory",
+        "branch": "Target branch"
+      },
+      "selectTarget": {
+        "inventory": "Select target inventory",
+        "branch": "Select target branch"
+      },
+      "loadingOptions": "Loading transfer options…",
+      "availableQuantity": "Allowed quantity to transfer: {quantity}",
+      "loadingAvailableQuantity": "Checking allowed quantity…",
+      "availableQuantityError": "Allowed quantity could not be loaded.",
+      "noBranchesAvailable": "No source branches are available.",
+      "noTargetsAvailable": {
+        "inventory": "No inventories are available.",
+        "branch": "No other branches are available."
+      },
+      "transferring": "Transferring…",
+      "validation": {
+        "targetTypeRequired": "Choose a destination type.",
+        "sourceRequired": "Select a source branch.",
+        "targetRequired": "Select a destination.",
+        "spareRequired": "Select a spare.",
+        "quantityInvalid": "Enter a valid whole-number quantity greater than zero."
+      }
+    },
+    "feedback": {
+      "loadingOptions": "Loading spares, branches, and inventories…",
+      "optionsError": "Spares, branches, or inventories could not be loaded.",
+      "loading": "Loading branch spares…",
+      "loadingDetails": "Loading branch spare details…",
+      "loadError": "Branch spares could not be loaded.",
+      "detailsError": "Branch spare details could not be loaded.",
+      "saveError": "The branch spare could not be saved.",
+      "deleteError": "The branch spare could not be deleted.",
+      "restocked": "Branch spare restocked.",
+      "updated": "Branch spare updated.",
+      "deleted": "Branch spare deleted.",
+      "transferError": "The spare could not be transferred.",
+      "transferredToBranch": "Spare transferred to branch.",
+      "transferredToInventory": "Spare transferred to inventory.",
+      "unauthorized": "Your session has expired. Please sign in again."
     }
   },
   "clientsDashboard": {
@@ -165,27 +843,49 @@
       "clients": "Clients",
       "deferred": "Deferred clients"
     },
-    "filters": {
-      "branch": "Branch",
-      "allBranches": "All branches"
-    },
     "table": {
       "name": "Name",
       "phoneNumber": "Phone number",
       "actions": "Actions"
     },
+    "clientCreate": {
+      "title": "Create client",
+      "description": "Enter the client's name and phone number."
+    },
     "clientEdit": {
       "title": "Update client",
       "description": "Update the details for {name}."
+    },
+    "clientDetails": {
+      "title": "Client details",
+      "description": "Review the client's details and receipts.",
+      "receiptsTitle": "Client receipts",
+      "loading": "Loading client receipts…",
+      "loadError": "Client receipts could not be loaded.",
+      "empty": "No receipts are available for this client."
     },
     "clientDelete": {
       "title": "Delete client",
       "description": "Delete {name} from the client list?"
     },
     "deferred": {
-      "localOnlyNotice": "Deferred-client records are read-only because the backend does not currently provide update or delete endpoints.",
-      "mutationsUnavailable": "The backend does not provide update or delete operations for deferred-client records yet.",
+      "sections": {
+        "label": "Deferred client sections",
+        "clients": "Clients",
+        "history": "Payment history"
+      },
+      "actionsPendingIntegration": "Update and delete are not available from this list.",
+      "mutationsUnavailable": "Deferred-client updates are not available.",
+      "clientCreate": {
+        "title": "Create deferred client",
+        "description": "Enter the client's name and phone number to open a deferred account."
+      },
+      "search": {
+        "phoneNumber": "Search by client phone number"
+      },
+      "resultsCount": "{count, plural, one {# deferred client} other {# deferred clients}}",
       "empty": "No deferred-client records are available.",
+      "noSearchResults": "No deferred clients match this phone number.",
       "table": {
         "client": "Client",
         "phoneNumber": "Phone number",
@@ -198,21 +898,113 @@
       },
       "details": {
         "title": "Deferred client details",
-        "description": "Review the client's deferred balance."
+        "description": "Review the client's details, deferred amount, and receipts.",
+        "clientData": "Client name",
+        "deferredAmount": "Deferred amount",
+        "receiptsTitle": "Deferred receipts",
+        "updateDeletePending": "Update and Delete are not available yet."
+      },
+      "history": {
+        "title": "Deferred payment history",
+        "description": "Review payments received for deferred sales.",
+        "count": "{count, plural, one {# payment} other {# payments}}",
+        "filters": {
+          "phoneNumber": "Search by client phone number",
+          "dateFrom": "Date from",
+          "dateTo": "Date to",
+          "clear": "Clear filters"
+        },
+        "table": {
+          "receiptNumber": "Receipt number",
+          "client": "Client",
+          "phoneNumber": "Phone number",
+          "branch": "Branch",
+          "date": "Date",
+          "paid": "Payment amount"
+        },
+        "loading": "Loading deferred payment history…",
+        "loadError": "Deferred payment history could not be loaded.",
+        "empty": "No deferred payments are available."
+      },
+      "receipts": {
+        "table": {
+          "receiptNumber": "Receipt number",
+          "receiptPrice": "Receipt price",
+          "comments": "Comments",
+          "actions": "Actions"
+        },
+        "loading": "Loading deferred receipts…",
+        "loadError": "Deferred receipts could not be loaded.",
+        "invalidReceipt": "A deferred-sale record is missing its receipt reference.",
+        "empty": "No deferred receipts are available for this client.",
+        "retry": "Retry",
+        "paymentSuccess": "Payment applied successfully.",
+        "paymentError": "The payment could not be applied.",
+        "paymentValidation": {
+          "invalidAmount": "Enter a payment amount with up to two decimal places.",
+          "exceedsRemaining": "The payment cannot exceed the remaining amount."
+        },
+        "payment": {
+          "title": "Pay deferred receipt",
+          "description": "Apply a payment to receipt {receipt}.",
+          "remaining": "Remaining amount: {amount}",
+          "amount": "Payment amount",
+          "confirm": "Confirm payment",
+          "processing": "Processing…",
+          "cancel": "Cancel"
+        },
+        "actions": {
+          "pay": "Pay",
+          "getDetail": "Get detail",
+          "update": "Update",
+          "delete": "Delete"
+        }
       },
       "delete": {
         "title": "Delete deferred client",
         "description": "Delete the deferred-client record for {name}?"
       }
     },
+    "lookup": {
+      "title": "Add or complete client details",
+      "description": "Check a phone number and create the client if their name is missing.",
+      "saleFieldsNotice": "Only the client phone number and a missing name are used by this operation. The other sale fields are shown for layout consistency and are not submitted.",
+      "clientDataTitle": "Client data",
+      "saleDetailsTitle": "Sale details",
+      "steps": {
+        "label": "Client lookup steps",
+        "details": "Enter client details",
+        "confirm": "Confirm client"
+      },
+      "states": {
+        "found": "This client's name is already registered.",
+        "missing": "No client name is registered for this phone number. Enter a name to create the client.",
+        "created": "Client created successfully."
+      },
+      "actions": {
+        "open": "Add client",
+        "checkClient": "Check client",
+        "checking": "Checking…",
+        "confirmCreate": "Confirm and create client",
+        "creating": "Creating client…",
+        "done": "Done"
+      },
+      "errors": {
+        "sessionExpired": "Your session has expired or is not authorized. Sign in again.",
+        "phoneRequired": "Enter the client's phone number.",
+        "nameRequired": "Enter the client's name.",
+        "lookupFailed": "Client details could not be checked.",
+        "createFailed": "Client could not be created."
+      }
+    },
     "resultsCount": "{count, plural, one {# client} other {# clients}}",
     "states": {
       "loading": "Loading clients…",
       "loadError": "Clients could not be loaded. Try again.",
+      "createError": "The client could not be created.",
       "updateError": "The client could not be updated.",
       "deleteError": "The client could not be deleted.",
       "unauthorized": "You are not authorized to view clients.",
-      "branchesError": "Branches could not be loaded.",
       "noClients": "No clients found."
     },
     "pagination": {
@@ -225,8 +1017,13 @@
     },
     "actions": {
       "retry": "Retry",
+      "createClient": "Create client",
+      "creatingClient": "Creating client…",
+      "createDeferredClient": "Create deferred client",
+      "creatingDeferredClient": "Creating deferred client…",
       "view": "View details",
       "viewNamed": "View details for {name}",
+      "viewClientNamed": "View client {name}",
       "update": "Update",
       "updateNamed": "Update deferred record for {name}",
       "delete": "Delete",
@@ -245,8 +1042,10 @@
     "feedback": {
       "updated": "Deferred-client record updated.",
       "deleted": "Deferred-client record deleted.",
+      "clientCreated": "Client created.",
       "clientUpdated": "Client updated.",
-      "clientDeleted": "Client deleted."
+      "clientDeleted": "Client deleted.",
+      "deferredClientCreated": "Deferred client created."
     }
   },
   "dashboard": {
@@ -346,11 +1145,95 @@
       "outOfStock": "Out of stock"
     }
   },
+  "salesStatistics": {
+    "description": "Completed sales only. Receipt discounts are allocated proportionally across products.",
+    "scopes": {
+      "overview": {
+        "title": "Sales dashboard",
+        "comparisonTitle": "Sales comparison"
+      },
+      "employees": {
+        "title": "Sales by employee",
+        "comparisonTitle": "Sales by employee"
+      },
+      "branches": {
+        "title": "Sales by branch",
+        "comparisonTitle": "Sales by branch"
+      }
+    },
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "groupBy": "Group by",
+      "rankBy": "Rank best-selling products by"
+    },
+    "pagination": {
+      "showing": "Showing {start}–{end} of {total}",
+      "pageSize": "Rows per page",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page} of {total}"
+    },
+    "groupings": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "rankingMetrics": {
+      "quantity": "Quantity sold",
+      "revenue": "Revenue"
+    },
+    "summary": {
+      "totalRevenue": "Total revenue",
+      "totalOrders": "Completed orders",
+      "averageOrderValue": "Average order value"
+    },
+    "salesOverTime": {
+      "title": "Sales over time",
+      "description": "Revenue and completed orders for each period.",
+      "period": "Period"
+    },
+    "products": {
+      "bestSellers": "Best-selling products",
+      "rankingDescription": "Ranked by {metric}.",
+      "product": "Product",
+      "quantity": "Quantity sold",
+      "revenue": "Revenue",
+      "profit": "Profit",
+      "missingCosts": "Lines without cost"
+    },
+    "profitPerProduct": {
+      "title": "Profit per product",
+      "description": "Profit uses the sale-time selling and cost snapshots; legacy lines without a cost snapshot are excluded."
+    },
+    "comparison": {
+      "entity": "Name"
+    },
+    "comparisonDescription": "Compares all active and inactive records, including those with no completed sales in this date range.",
+    "legacyCostsWarning": "{count} historical line(s) have no cost snapshot; their costs were not backfilled and their profit is excluded.",
+    "states": {
+      "loading": "Loading sales statistics…",
+      "loadError": "Sales statistics could not be loaded. Try again.",
+      "unauthorized": "Your session has expired. Please sign in again.",
+      "invalidRange": "The start date must be on or before the end date.",
+      "noData": "No sales data is available for this period.",
+      "noEmployees": "No employee sales data is available for this period.",
+      "noBranches": "No branch sales data is available for this period."
+    },
+    "actions": {
+      "retry": "Retry"
+    }
+  },
   "cashierDashboard": {
     "title": "Cashier Dashboard",
     "todayLabel": "Today's date",
     "welcome": "Welcome, {name}",
     "overviewDescription": "Today's activity for {branch}.",
+    "sections": {
+      "label": "Cashier sales sections",
+      "receipts": "Receipts",
+      "deferred": "Deferred sales"
+    },
     "actions": {
       "createSale": "Create Sale",
       "close": "Close",
@@ -366,6 +1249,20 @@
     "receipts": {
       "title": "Branch receipts",
       "description": "Receipt activity for your assigned branch.",
+      "filters": {
+        "receiptNumber": "Receipt number",
+        "receiptNumberPlaceholder": "Search by receipt number",
+        "dateFrom": "Date from",
+        "dateTo": "Date to",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "paymentMethod": "Payment method",
+        "allPaymentMethods": "All payment methods",
+        "employee": "Employee",
+        "allEmployees": "All employees",
+        "employeesLoading": "Loading employees…",
+        "clear": "Clear filters"
+      },
       "count": "{count, plural, one {{count, number, western} receipt} other {{count, number, western} receipts}}",
       "reference": "Receipt number",
       "time": "Time",
@@ -379,6 +1276,12 @@
       "viewNamed": "View receipt {reference}",
       "print": "Print receipt",
       "printNamed": "Print receipt {reference}",
+      "confirm": "Confirm pending receipt",
+      "confirmNamed": "Confirm receipt {reference}",
+      "cancel": "Cancel pending receipt",
+      "cancelNamed": "Cancel receipt {reference}",
+      "actionError": "The receipt action could not be completed. Refresh the list and try again.",
+      "canceledFeedback": "Receipt {reference} was canceled.",
       "printTitle": "Sales receipt",
       "detailsDescription": "Receipt summary",
       "itemsTitle": "Products",
@@ -406,10 +1309,30 @@
       "emptyDescription": "Receipts for your branch will appear here when available.",
       "loading": "Loading receipts…",
       "loadError": "Receipts could not be loaded. Try again.",
+      "employeesLoadError": "Employees could not be loaded.",
       "printError": "The complete receipt could not be loaded for printing.",
       "page": "Page {current} of {total}",
       "previous": "Previous",
       "next": "Next"
+    },
+    "confirmDialog": {
+      "title": "Confirm pending receipt",
+      "description": "Confirm receipt {reference}. The discount cannot exceed {percentage}%.",
+      "clientName": "Client name",
+      "clientPhone": "Client phone number",
+      "discount": "Discount percentage",
+      "paymentMethod": "Payment method",
+      "comments": "Comments (optional)",
+      "cancel": "Keep pending",
+      "confirm": "Confirm receipt",
+      "submitting": "Confirming…"
+    },
+    "cancelDialog": {
+      "title": "Cancel pending receipt?",
+      "description": "Receipt {reference} will be canceled permanently and cannot be confirmed.",
+      "keep": "Keep receipt",
+      "confirm": "Cancel receipt",
+      "submitting": "Canceling…"
     },
     "paymentMethods": {
       "cash": "Cash",
@@ -457,6 +1380,30 @@
   "saleWorkflow": {
     "title": "Create Sale",
     "description": "Create a sale using your assigned branch.",
+    "deferred": {
+      "title": "Create Deferred Sale",
+      "description": "Create an unpaid sale for the selected branch.",
+      "create": "Create deferred sale",
+      "sessionUnavailable": "An authorized administrator or cashier session is required.",
+      "paymentMethod": "Deferred",
+      "steps": {
+        "process": "Prepare sale",
+        "created": "Save deferred sale",
+        "client": "Complete client data"
+      },
+      "clientCompletion": {
+        "title": "Complete client data",
+        "description": "The sale is created. Complete the missing client name to finish.",
+        "instruction": "The sale response did not include a client name. Add one to update the existing client record.",
+        "phoneHelp": "This phone number is linked to the deferred sale and cannot be changed here.",
+        "save": "Save client name",
+        "saving": "Saving client name…"
+      },
+      "result": {
+        "successTitle": "Deferred Sale Created",
+        "successMessage": "The deferred receipt was created successfully."
+      }
+    },
     "salesman": "Salesman responsible",
     "selectSalesman": "Select the responsible employee",
     "clientPhone": "Client phone number",
@@ -472,7 +1419,6 @@
     "productsLoadError": "Products could not be loaded.",
     "productsEmpty": "No products are available.",
     "productNoMatches": "No products match this search.",
-    "processOutcomeUncertain": "The request may have created a pending receipt. Do not process this sale again until you verify the receipt and inventory state.",
     "productQuantity": "Quantity",
     "addLineItem": "Add item",
     "cartTitle": "Sale items",
@@ -486,8 +1432,7 @@
     "notAvailable": "Not available",
     "operationError": "The sale request could not be completed. Try again.",
     "sessionExpired": "Your session has expired or is not authorized. Sign in again.",
-    "confirmOutcomeUncertain": "Confirmation for receipt {receiptId} may have completed, but its outcome is unknown. Do not retry. Verify the receipt and inventory state before taking further action.",
-    "rejectUnavailable": "Rejection is not available yet. This receipt remains pending.",
+    "confirmOutcomeUncertain": "Confirmation for receipt {reference} may have completed, but its outcome is unknown. Do not retry. Verify the receipt and inventory state before taking further action.",
     "steps": {
       "label": "Sale workflow steps",
       "process": "Process Sale",
@@ -502,7 +1447,7 @@
       "confirmPayment": "Confirm Payment",
       "cancel": "Cancel",
       "backToEdit": "Back to Edit",
-      "rejectSale": "Reject Sale",
+      "rejectSale": "Cancel Receipt",
       "done": "Done"
     },
     "discard": {
@@ -513,7 +1458,9 @@
     },
     "result": {
       "successTitle": "Payment Confirmed Successfully",
-      "successMessage": "The payment was confirmed and the sale is complete."
+      "successMessage": "The payment was confirmed and the sale is complete.",
+      "cancelTitle": "Receipt Canceled",
+      "cancelMessage": "The pending receipt was canceled and cannot be confirmed."
     },
     "empty": {
       "cartTitle": "No products in this sale",
@@ -530,6 +1477,7 @@
       "salesmanUnavailable": "The selected salesman is no longer available. Reload the list.",
       "clientPhoneRequired": "Enter the client's phone number.",
       "clientNameRequired": "Enter the client's name.",
+      "branchRequired": "Select a branch for this deferred sale.",
       "productRequired": "Select a product.",
       "itemsRequired": "Add at least one product.",
       "duplicateProduct": "This product is already in the sale.",
@@ -543,18 +1491,87 @@
     },
     "states": {
       "processing": "Processing sale…",
-      "confirming": "Confirming sale…"
+      "creatingDeferred": "Creating deferred sale…",
+      "confirming": "Confirming sale…",
+      "canceling": "Canceling receipt…"
     }
   },
   "salesManagement": {
     "title": "Sales Management",
     "description": "Review and manage receipts across branches.",
+    "sections": {
+      "label": "Sales management sections",
+      "dashboard": "Sales dashboard",
+      "records": "Sales records",
+      "deferred": "Deferred sales"
+    },
     "summary": {
       "title": "Sales summary",
       "totalSales": "Total sales amount",
       "receipts": "Total receipts",
       "completed": "Completed sales",
       "rejected": "Rejected sales"
+    },
+    "deferredSales": {
+      "title": "Deferred receipts",
+      "description": "Review outstanding deferred receipts and record customer payments.",
+      "count": "{count, plural, one {{count, number, western} receipt} other {{count, number, western} receipts}}",
+      "table": {
+        "receiptNumber": "Receipt number",
+        "client": "Client",
+        "phone": "Phone number",
+        "branch": "Branch",
+        "date": "Date",
+        "remaining": "Remaining amount",
+        "actions": "Actions",
+        "unavailable": "Not available"
+      },
+      "actions": {
+        "pay": "Record payment",
+        "payNamed": "Record payment for receipt {reference}",
+        "payCashier": "Pay",
+        "payCashierNamed": "Pay receipt {reference}",
+        "view": "View details",
+        "viewNamed": "View details for receipt {reference}",
+        "cancel": "Cancel",
+        "retry": "Retry"
+      },
+      "create": {
+        "button": "Create deferred sale",
+        "branchForSale": "Branch for new sale",
+        "selectBranch": "Select a branch",
+        "branchesLoading": "Loading branches…",
+        "branchesLoadError": "Branches could not be loaded.",
+        "noBranches": "No branches are available.",
+        "successFeedback": "Deferred receipt {reference} was created."
+      },
+      "filter": {
+        "clientPhone": "Search by client phone number"
+      },
+      "states": {
+        "loading": "Loading deferred receipts…",
+        "loadError": "Could not load deferred receipts.",
+        "unauthorized": "You do not have access to deferred receipts.",
+        "branchRequired": "The cashier account has no assigned branch.",
+        "empty": "No deferred receipts found."
+      },
+      "pagination": {
+        "range": "Showing {start}–{end} of {total} receipts",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {current} of {total}"
+      },
+      "payment": {
+        "title": "Record deferred payment",
+        "description": "Receipt {reference} has {amount} remaining.",
+        "amount": "Payment amount",
+        "invalidAmount": "Enter a valid amount with no more than two decimal places.",
+        "exceedsRemaining": "The payment cannot exceed the remaining amount.",
+        "success": "The deferred payment was recorded.",
+        "alreadyPaid": "This receipt was already paid; its deferred balance was cleared.",
+        "error": "The payment could not be recorded.",
+        "processing": "Recording payment…"
+      }
     },
     "records": {
       "title": "Sales records",
@@ -668,11 +1685,12 @@
   },
   "expenses": {
     "title": "Expense Management",
-    "description": "Review and manage business-wide expenses. This view currently uses sample data.",
+    "description": "Review cash expenses, deferred expenses, and expense-based statistics.",
     "sections": {
       "label": "Expense management sections",
       "expenses": "Expenses",
-      "deferred": "Deferred expenses"
+      "deferred": "Deferred expenses",
+      "statistics": "Statistics"
     },
     "actions": {
       "add": "Add expense",
@@ -683,7 +1701,7 @@
       "saveChanges": "Save changes",
       "cancel": "Cancel",
       "close": "Close",
-      "clearFilter": "Clear date filter",
+      "clearFilter": "Clear date filters",
       "retry": "Retry",
       "viewNamed": "View {name}",
       "editNamed": "Edit {name}",
@@ -697,7 +1715,8 @@
       "actions": "Actions"
     },
     "filter": {
-      "timestampLabel": "Filter by date"
+      "dateFrom": "Date from",
+      "dateTo": "Date to"
     },
     "resultsCount": "{count, plural, one {{count, number, western} expense} other {{count, number, western} expenses}}",
     "pagination": {
@@ -710,8 +1729,8 @@
     "empty": {
       "noExpensesTitle": "No expenses yet",
       "noExpensesDescription": "Add an expense to start keeping track of business spending.",
-      "noMatchesTitle": "No expenses for this date",
-      "noMatchesDescription": "Try another date or clear the date filter."
+      "noMatchesTitle": "No expenses in this date range",
+      "noMatchesDescription": "Adjust the date range or clear the filters."
     },
     "form": {
       "addTitle": "Add expense",
@@ -726,7 +1745,6 @@
       "timestampLabel": "Date and time",
       "validation": {
         "nameRequired": "Enter an expense name.",
-        "detailRequired": "Enter expense details.",
         "priceInvalid": "Enter an amount greater than zero.",
         "timestampRequired": "Choose a valid date and time."
       }
@@ -736,7 +1754,7 @@
     },
     "delete": {
       "title": "Delete expense?",
-      "description": "This will permanently delete “{name}” from the sample expense records."
+      "description": "This will remove “{name}” from active expense records."
     },
     "states": {
       "loading": "Loading expenses…",
@@ -751,6 +1769,54 @@
       "loadOneError": "This expense could not be loaded. It may have been removed.",
       "saveError": "The expense could not be saved. Try again.",
       "deleteError": "The expense could not be deleted. Try again."
+    },
+    "statistics": {
+      "title": "Expense statistics",
+      "description": "Cash expenses are grouped by their applied date. Supplier purchases are excluded.",
+      "dateBasis": "Dates use the {timeZone} business time zone.",
+      "filters": {
+        "from": "From",
+        "to": "To",
+        "groupBy": "Group expenses by"
+      },
+      "groups": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month"
+      },
+      "actions": {
+        "retry": "Retry"
+      },
+      "states": {
+        "loading": "Loading expense statistics…",
+        "loadError": "Expense statistics could not be loaded. Try again.",
+        "unauthorized": "Your session has expired. Sign in again.",
+        "chooseDates": "Choose a start and end date to view statistics.",
+        "invalidRange": "The start date must be on or before the end date.",
+        "empty": "No cash expenses were recorded in this date range."
+      },
+      "summary": {
+        "title": "Net profit summary",
+        "revenue": "Revenue",
+        "costOfGoodsSold": "Cost of goods sold",
+        "totalExpenses": "Expenses",
+        "netProfit": "Net profit",
+        "netProfitMargin": "Net profit margin",
+        "marginUnavailable": "Not available",
+        "missingCosts": "{count} sale line(s) have no stored sale-time cost; COGS and net profit may be understated."
+      },
+      "overTime": {
+        "title": "Expenses over time",
+        "date": "Period",
+        "totalExpenses": "Total expenses"
+      },
+      "pagination": {
+        "showing": "Showing {start}–{end} of {total}",
+        "pageSize": "Rows per page",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {page} of {total}"
+      }
     },
     "deferred": {
       "title": "Deferred Expenses",
@@ -860,14 +1926,6 @@
       "types": "Wallet Types",
       "transactions": "Transactions"
     },
-    "summary": {
-      "title": "Wallet summary",
-      "wallets": "Wallets",
-      "totalBalance": "Balance on this page",
-      "totalCapacity": "Capacity on this page",
-      "availableCapacity": "Remaining capacity on this page",
-      "walletTypes": "Wallet types"
-    },
     "search": {
       "walletsLabel": "Search wallets",
       "walletsPlaceholder": "Search by phone number",
@@ -878,13 +1936,6 @@
       "type": "Type",
       "allTypes": "All types",
       "allWallets": "All wallets"
-    },
-    "sort": {
-      "label": "Sort",
-      "phoneAsc": "Phone number A–Z",
-      "phoneDesc": "Phone number Z–A",
-      "balanceAsc": "Balance low to high",
-      "balanceDesc": "Balance high to low"
     },
     "resultsCount": "{count, plural, one {{count, number, western} result} other {{count, number, western} results}}",
     "table": {
@@ -897,8 +1948,7 @@
       "name": "Name",
       "capacity": "Capacity",
       "daily": "Daily",
-      "monthly": "Monthly",
-      "walletCount": "Wallets on this page"
+      "monthly": "Monthly"
     },
     "unknownType": "Unknown wallet type",
     "pagination": {
@@ -993,6 +2043,7 @@
       "deleteError": "The record could not be deleted."
     },
     "futureActions": {
+      "label": "Wallet operations",
       "deposit": "Deposit",
       "withdraw": "Withdraw",
       "transfer": "Transfer",
@@ -1023,24 +2074,37 @@
       "transferSuccess": "Transfer completed successfully. Amount sent: {send}."
     },
     "transactions": {
-      "apiDataNotice": "Transaction history is loaded from the backend. Transaction type is filtered on the server.",
+      "apiDataNotice": "Filter transaction history by type, date range, or phone number.",
       "typeFilter": "Transaction type",
       "date": "Date",
       "wallet": "Wallet ID",
+      "dateFrom": "Date from",
+      "dateTo": "Date to",
       "type": "Type",
       "amount": "Amount",
       "fee": "Fee",
       "phone": "Phone number",
+      "phonePlaceholder": "Filter by phone number",
       "loading": "Loading transactions…",
       "loadError": "Transactions could not be loaded.",
       "detailsLoadError": "Transaction details could not be loaded.",
       "detailsTitle": "Transaction details",
       "detailsDescription": "Transaction information from the backend.",
+      "update": "Update transaction",
       "deleted": "Transaction deleted.",
+      "updated": "Transaction updated.",
+      "updateError": "The transaction could not be updated.",
       "deleteError": "The transaction could not be deleted.",
       "deleteTitle": "Delete transaction?",
       "deleteDescription": "Delete transaction {id}? This action cannot be undone.",
-      "emptyDescription": "No transactions are available for this transaction type."
+      "emptyDescription": "No transactions match the selected filters.",
+      "form": {
+        "editTitle": "Update transaction",
+        "description": "Update the transaction details.",
+        "typeRequired": "Enter a transaction type.",
+        "amountInvalid": "Enter an amount greater than zero.",
+        "feeInvalid": "Enter a valid fee of zero or more."
+      }
     }
   },
   "productTypes": {
@@ -1191,11 +2255,27 @@
     "title": "Stock Management",
     "description": "Manage product stock quantities and current prices.",
     "sections": {
-      "navigationLabel": "Inventory management sections",
+      "navigationLabel": "Inventory management areas",
+      "productsAndStockNavigationLabel": "Products and stock management sections",
+      "inventoriesAndTransfersNavigationLabel": "Inventories and transfers sections",
+      "inventorySparesNavigationLabel": "Inventory spares sections",
+      "groups": {
+        "productsAndStock": "Products & stock management",
+        "inventoriesAndTransfers": "Inventories & transfers",
+        "inventorySpares": "Inventory spares"
+      },
+      "inventorySparesTabs": {
+        "spares": "Spare stock",
+        "transferHistory": "Transfer history"
+      },
       "tabs": {
         "stock": "Stock Management",
+        "products": "Products",
+        "productTypes": "Product Types",
         "inventories": "Inventories",
-        "inventoryStocks": "Inventory Stocks"
+        "inventoryStocks": "Inventory Stocks",
+        "stockHistory": "Stock History",
+        "stockTransfers": "Stock Transfers"
       },
       "inventories": {
         "title": "Inventories Management",
@@ -1207,7 +2287,7 @@
           "deleteNamed": "Delete inventory {name}"
         },
         "table": {
-          "branchName": "Branch Name"
+          "branchName": "Inventory Name"
         },
         "empty": {
           "title": "No inventories yet",
@@ -1216,9 +2296,9 @@
         "form": {
           "addTitle": "Add Inventory",
           "editTitle": "Edit Inventory",
-          "description": "Enter the branch name for this inventory.",
-          "branchName": "Branch Name",
-          "required": "Enter a branch name."
+          "description": "Enter an inventory name.",
+          "branchName": "Inventory Name",
+          "required": "Enter an inventory name."
         },
         "delete": {
           "title": "Delete inventory?",
@@ -1236,7 +2316,7 @@
       },
       "inventoryStocks": {
         "title": "Inventory Stocks",
-        "description": "Manage stock assignments within a selected inventory.",
+        "description": "Manage stock assignments across inventories.",
         "actions": {
           "add": "Add Stock to Inventory",
           "create": "Add stock",
@@ -1245,36 +2325,39 @@
         },
         "filter": {
           "inventory": "Inventory",
-          "selectInventory": "Select an inventory"
+          "selectInventory": "Select an inventory",
+          "allInventories": "All inventories",
+          "stock": "Stock",
+          "allStocks": "All stocks",
+          "loadingStocks": "Loading stocks…"
         },
-        "search": {
-          "label": "Search inventory stock",
-          "placeholder": "Search by serial number"
-        },
-        "resultsCount": "{count} stock assignments in {inventory}",
+        "resultsCount": "{count} inventory stock assignments",
         "table": {
           "product": "Product",
+          "inventory": "Inventory",
           "notAvailable": "Not available"
         },
         "empty": {
-          "selectTitle": "Select an inventory",
-          "selectDescription": "Choose an inventory to view and manage its stocks.",
           "noMatchesTitle": "No matching inventory stocks",
-          "noMatchesDescription": "Try another serial number or status.",
-          "noRecordsTitle": "No stocks in this inventory",
-          "noRecordsDescription": "Add a stock record to this inventory to get started."
+          "noMatchesDescription": "Try another stock or status filter.",
+          "noRecordsTitle": "No inventory stock assignments",
+          "noRecordsDescription": "Add a stock assignment to an inventory to get started."
         },
         "form": {
           "addTitle": "Add Stock to Inventory",
           "editTitle": "Update Inventory Stock",
-          "addDescription": "Assign an existing stock record to the selected inventory.",
+          "addDescription": "Choose an inventory and assign an existing stock record to it.",
           "editDescription": "Update the status of this inventory stock assignment.",
+          "loadingInventories": "Loading inventories…",
+          "noInventoriesAvailable": "There are no inventories available.",
+          "selectInventoryRequired": "Select an inventory.",
           "stock": "In-stock item",
           "selectStock": "Select an in-stock item",
           "loadingStocks": "Loading in-stock items…",
           "noAvailableStocks": "There are no in-stock items available to assign.",
           "selectStockRequired": "Select an in-stock item.",
           "stockQuantity": "{quantity} available",
+          "availableQuantity": "Available quantity to add to this inventory: {quantity}",
           "quantity": "Inventory Quantity",
           "validation": "Enter a whole number quantity of zero or greater."
         },
@@ -1365,9 +2448,6 @@
       "wholesalePrice": "Batch Wholesale Price per Piece",
       "supplier": "Supplier",
       "selectSupplier": "Select a supplier",
-      "depositAmount": "Supplier Deposit Amount",
-      "nextDepositAmount": "Supplier Next Deposit Amount",
-      "nextDepositDate": "Next Deposit Date",
       "comments": "Comments",
       "commentsPlaceholder": "Add a note about this stock purchase",
       "currentSellingPrice": "Current Selling Price per Piece",
@@ -1378,9 +2458,6 @@
         "productRequired": "Select a product from the catalogue.",
         "productSerialRequired": "The selected product has no serial number.",
         "supplierRequired": "Select a supplier.",
-        "dateRequired": "Choose the next deposit date and time.",
-        "dateInvalid": "Enter a valid date and time.",
-        "commentsRequired": "Enter a comment for this stock record.",
         "nonNegative": "Enter a valid number that is zero or greater.",
         "integerRequired": "Enter a whole number for quantity."
       }
@@ -1423,14 +2500,13 @@
       "close": "Close",
       "retry": "Retry"
     },
-    "search": {
-      "label": "Search stock history",
-      "placeholder": "Search by product name",
-      "localNote": "Search applies only to records on the currently loaded page."
-    },
     "filter": {
       "product": "Product",
-      "allProducts": "All products"
+      "allProducts": "All products",
+      "supplier": "Supplier",
+      "allSuppliers": "All suppliers",
+      "dateFrom": "Date from",
+      "dateTo": "Date to"
     },
     "resultsCount": "{count, plural, one {{count, number, western} history record} other {{count, number, western} history records}}",
     "table": {
@@ -1453,7 +2529,7 @@
     },
     "empty": {
       "noMatchesTitle": "No matching history records",
-      "noMatchesDescription": "Try another product name or filter, or clear your filters.",
+      "noMatchesDescription": "Try another product, supplier, or date range, or clear your filters.",
       "noRecordsTitle": "No stock history yet",
       "noRecordsDescription": "Stock entries will appear here when available."
     },
@@ -1472,6 +2548,7 @@
       "loadingDetails": "Loading history details…",
       "loadError": "Stock history could not be loaded.",
       "productsError": "Products could not be loaded for filtering.",
+      "suppliersError": "Suppliers could not be loaded for filtering.",
       "detailsError": "Stock history details could not be loaded.",
       "unauthorized": "Your session has expired. Please sign in again."
     }
@@ -1479,6 +2556,11 @@
   "suppliers": {
     "title": "Supplier Management",
     "description": "Manage supplier contact details and account information.",
+    "sections": {
+      "label": "Supplier management sections",
+      "suppliers": "Suppliers",
+      "transactions": "Transactions"
+    },
     "actions": {
       "add": "Add Supplier",
       "view": "View",
@@ -1531,8 +2613,7 @@
       }
     },
     "details": {
-      "description": "Supplier and account information",
-      "defferedAmount": "Deferred Amount"
+      "description": "Supplier contact information"
     },
     "delete": {
       "title": "Delete supplier?",
@@ -1573,14 +2654,15 @@
       "saveChanges": "Save changes"
     },
     "filters": {
-      "allSuppliers": "All suppliers"
+      "allSuppliers": "All suppliers",
+      "dateFrom": "Date from",
+      "dateTo": "Date to"
     },
     "fields": {
       "supplier": "Supplier",
       "phoneNumber": "Phone number",
       "depositAmount": "Deposit amount",
       "depositDate": "Deposit date",
-      "nextDeposit": "Next deposit",
       "transferredAmount": "Transferred amount",
       "timestamp": "Recorded at",
       "comments": "Comments",
@@ -1590,9 +2672,7 @@
       "notAvailable": "Not available"
     },
     "form": {
-      "selectSupplier": "Select a supplier",
-      "selectNextDeposit": "Select a scheduled deposit",
-      "noNextDeposits": "No scheduled deposits for this supplier"
+      "selectSupplier": "Select a supplier"
     },
     "depositForm": {
       "createTitle": "Add deposit date",
@@ -1614,8 +2694,7 @@
       "supplierRequired": "Select a supplier.",
       "amountRequired": "Enter a valid amount.",
       "dateRequired": "Select a deposit date.",
-      "dateInvalid": "Enter a valid deposit date.",
-      "nextDepositRequired": "Select a scheduled deposit."
+      "dateInvalid": "Enter a valid deposit date."
     },
     "resultsCount": "{count, plural, one {{count, number, western} record} other {{count, number, western} records}}",
     "pagination": {
@@ -1676,7 +2755,7 @@
       "allStatuses": "All statuses",
       "allBranches": "All branches",
       "selectBranch": "Select a branch",
-      "selectBranchPrompt": "Select a branch to view its inventory.",
+      "selectBranchPrompt": "Select a branch to filter the inventory.",
       "noBranchesAvailable": "No branches are available."
     },
     "resultsCount": "{count, plural, one {{count, number, western} product} other {{count, number, western} products}}",
@@ -1686,6 +2765,7 @@
       "concluding": "Low stock"
     },
     "table": {
+      "branch": "Branch",
       "product": "Product",
       "serialNumber": "Serial Number",
       "quantity": "Branch quantity",
@@ -1702,7 +2782,7 @@
     },
     "empty": {
       "title": "No branch inventory found",
-      "description": "Inventory transferred to this branch will appear here."
+      "description": "Branch inventory matching the selected filters will appear here."
     },
     "form": {
       "title": "Update branch quantity",
@@ -1711,7 +2791,7 @@
       }
     },
     "details": {
-      "description": "Product and branch quantity details",
+      "description": "Branch, product, and stock quantity details",
       "productType": "Product Type",
       "notAvailable": "Not available"
     },
@@ -1727,6 +2807,7 @@
       "loadError": "Branch inventory could not be loaded.",
       "branchesError": "Branches could not be loaded.",
       "detailsError": "Branch inventory details could not be loaded.",
+      "recordBranchUnavailable": "The branch for this inventory record is unavailable.",
       "updateError": "Branch inventory could not be updated.",
       "deleteError": "Branch inventory could not be deleted.",
       "updated": "Branch inventory updated.",
@@ -1740,7 +2821,7 @@
     },
     "transferHistory": {
       "title": "Branch stock transfer history",
-      "description": "Review transfers from this branch to other branches or inventories.",
+      "description": "Review stock transfers between branches and inventories.",
       "localOnlyNotice": "UI preview only: transfer history changes are held in this page and are not sent to the server.",
       "actions": {
         "toBranch": "Transfer to branch",
@@ -1759,7 +2840,9 @@
         "target": "Target",
         "allTargets": "All targets",
         "stock": "Stock",
-        "allStocks": "All stocks"
+        "allStocks": "All stocks",
+        "dateFrom": "Date from",
+        "dateTo": "Date to"
       },
       "targetType": {
         "branch": "Branch",
@@ -1770,7 +2853,8 @@
         "target": "Target",
         "targetType": "Target type",
         "stock": "Stock",
-        "quantity": "Quantity"
+        "quantity": "Quantity",
+        "timestamp": "Transfer date"
       },
       "resultsCount": "{count, plural, one {{count, number, western} transfer} other {{count, number, western} transfers}}",
       "pagination": {
@@ -1782,24 +2866,29 @@
       },
       "empty": {
         "title": "No transfers found",
-        "description": "Create a branch stock transfer to see it listed here.",
+        "description": "Create a stock transfer to see it listed here.",
         "filteredDescription": "No transfers match the selected filters."
       },
       "form": {
-        "createTitle": {
-          "branch": "Transfer stock to a branch",
-          "inventory": "Transfer stock to an inventory"
-        },
-        "createDescription": {
-          "branch": "Choose a destination branch, branch stock, and quantity.",
-          "inventory": "Choose a destination inventory, branch stock, and quantity."
-        },
+        "createTitle": "New branch stock transfer",
+        "createDescription": "Choose a source branch, destination, stock item, and quantity.",
         "editTitle": "Update branch stock transfer",
         "editDescription": "Update the destination, stock, or transfer quantity.",
+        "sourceBranch": "Source branch",
+        "selectSourceBranch": "Select a source branch",
+        "targetType": "Destination type",
+        "targetTypes": {
+          "branch": "Branch",
+          "inventory": "Inventory"
+        },
         "userTarget": "Destination",
         "selectTarget": {
           "branch": "Select a branch",
           "inventory": "Select an inventory"
+        },
+        "noTargetsAvailable": {
+          "branch": "No destination branches are available.",
+          "inventory": "No destination inventories are available."
         },
         "stock": "Branch stock",
         "selectStock": "Select branch stock",
@@ -1808,6 +2897,8 @@
         "quantity": "Quantity",
         "quantityPlaceholder": "Enter quantity",
         "validation": {
+          "sourceBranchRequired": "Select a source branch.",
+          "targetTypeRequired": "Choose a destination type.",
           "targetRequired": "Select a destination.",
           "stockRequired": "Select branch stock.",
           "quantityInvalid": "Enter a positive whole number.",
@@ -1820,6 +2911,10 @@
       },
       "feedback": {
         "loadingOptions": "Loading branches, inventories, and branch stock…",
+        "loadingHistory": "Loading transfer history…",
+        "loadingSourceStock": "Loading stock for the selected branch…",
+        "stockLoadError": "Stock for the selected branch could not be loaded.",
+        "historyError": "Transfer history could not be loaded.",
         "created": "Stock transfer created.",
         "createError": "The stock transfer could not be created.",
         "mutationsUnavailable": "Branch transfer history supports listing and creation only; update and delete endpoints are not available.",
@@ -1839,7 +2934,13 @@
     "sections": {
       "label": "Branch management sections",
       "branches": "Branches",
-      "supplies": "Supply history"
+      "salesStatistics": "Sales by branch",
+      "supplies": "Supply history",
+      "inventory": "Branch inventory",
+      "branchSpares": "Branch spares",
+      "branchSpareSectionsLabel": "Branch spare sections",
+      "branchSparesList": "Branch spares list",
+      "branchSpareTransfers": "Transfer spares list"
     },
     "actions": {
       "add": "Add Branch",
@@ -1860,6 +2961,7 @@
     "resultsCount": "{count, plural, one {{count, number, western} branch} other {{count, number, western} branches}}",
     "table": {
       "name": "Branch Name",
+      "supply": "Current supply",
       "actions": "Actions"
     },
     "empty": {
@@ -1978,13 +3080,155 @@
   },
   "employees": {
     "title": "Employee Management",
-    "description": "Manage employee accounts and review your own session.",
+    "description": "Manage employee accounts and review employee sessions.",
     "sections": {
       "label": "Employee management sections",
       "employees": "Employees",
+      "salesStatistics": "Sales by employee",
       "sessions": "Employee sessions",
       "sessionHistory": "Session history",
+      "workingHours": "Working hours",
       "ownSession": "My session"
+    },
+    "workingHours": {
+      "title": "Shared working hours",
+      "description": "Set the work start and end times shared by all employees. Session records continue to use their actual open and close times.",
+      "startTime": "Work start time",
+      "endTime": "Work end time",
+      "loading": "Loading working hours…",
+      "loadError": "Unable to load working hours.",
+      "saveError": "Unable to save working hours.",
+      "saved": "Working hours saved.",
+      "invalidRange": "The end time must be later than the start time.",
+      "save": "Save working hours",
+      "saving": "Saving…",
+      "retry": "Retry"
+    },
+    "employeeDashboard": {
+      "title": "Employee management",
+      "description": "Manage your session and review related records.",
+      "cashierTitle": "Cashier dashboard",
+      "cashierDescription": "Manage your work session and review your branch supply history.",
+      "cashierSectionsLabel": "Cashier dashboard sections",
+      "sections": {
+        "label": "Employee management sections",
+        "ownSession": "My session",
+        "sessionHistory": "Session history",
+        "records": "Employee records",
+        "branchSupply": "Branch supply history"
+      },
+      "branchSupply": {
+        "title": "Branch supply history",
+        "description": "Review supply and maintenance records for your assigned branch.",
+        "unassigned": "Your account has no assigned branch.",
+        "status": {
+          "title": "Current branch supply status",
+          "description": "Current supply totals for your assigned branch.",
+          "loading": "Loading current branch supply status…",
+          "loadError": "Current branch supply status could not be loaded.",
+          "unauthorized": "Your session has expired. Please sign in again.",
+          "unavailable": "No current supply status is available for this branch.",
+          "updatedAt": "Last updated {date}"
+        }
+      },
+      "records": {
+        "title": "My sales operations",
+        "description": "Review your sales receipts and filter them by date, receipt number, or branch.",
+        "filters": {
+          "dateFrom": "Date from",
+          "dateTo": "Date to",
+          "receiptNumber": "Receipt number",
+          "receiptNumberPlaceholder": "Search by receipt number",
+          "branch": "Branch",
+          "allBranches": "All branches",
+          "clear": "Clear filters"
+        },
+        "table": {
+          "receiptNumber": "Receipt number",
+          "date": "Date",
+          "branch": "Branch",
+          "amount": "Amount",
+          "paymentMethod": "Payment method",
+          "status": "Status",
+          "unavailable": "Unavailable"
+        },
+        "states": {
+          "loading": "Loading your sales operations…",
+          "loadError": "Your sales operations could not be loaded.",
+          "unauthorized": "Your session has expired. Please sign in again.",
+          "invalidRange": "The start date must be on or before the end date.",
+          "branchesError": "Branch filters could not be loaded.",
+          "empty": "No sales operations match the selected filters.",
+          "retry": "Retry"
+        },
+        "pagination": {
+          "range": "Showing {from}–{to} of {total}",
+          "page": "Page {page} of {total}",
+          "previous": "Previous",
+          "next": "Next"
+        }
+      },
+      "maintenanceRecords": {
+        "title": "My maintenance orders",
+        "description": "Review your assigned repair orders, view their details, and update their status.",
+        "searchPlaceholder": "Search by client phone number",
+        "actions": {
+          "complete": "Complete",
+          "cancel": "Cancel repair",
+          "deliver": "Mark delivered"
+        },
+        "table": {
+          "repairNumber": "Order number",
+          "date": "Date",
+          "branch": "Branch",
+          "clientPhone": "Client phone",
+          "device": "Device",
+          "status": "Status",
+          "actions": "Actions",
+          "viewNamed": "View order {repairNumber}",
+          "unavailable": "Unavailable"
+        },
+        "states": {
+          "loading": "Loading your maintenance orders…",
+          "loadError": "Your maintenance orders could not be loaded.",
+          "unauthorized": "Your session has expired. Please sign in again.",
+          "detailsError": "The repair details could not be loaded.",
+          "operationSuccess": "Repair status updated.",
+          "operationError": "The repair status could not be updated.",
+          "empty": "No maintenance orders are assigned to you.",
+          "noSearchResults": "No maintenance orders match this client phone number.",
+          "retry": "Retry"
+        },
+        "pagination": {
+          "range": "Showing {from}–{to} of {total}",
+          "page": "Page {page} of {total}",
+          "previous": "Previous",
+          "next": "Next"
+        }
+      },
+      "history": {
+        "dateFrom": "Date from",
+        "dateTo": "Date to",
+        "branch": "Branch",
+        "allBranches": "All branches",
+        "clearFilters": "Clear filters",
+        "loading": "Loading your session history…",
+        "loadError": "Unable to load your session history.",
+        "invalidDateRange": "The start date must be on or before the end date.",
+        "empty": "No session history found.",
+        "retry": "Retry",
+        "range": "Showing {from}–{to} of {total}",
+        "pagination": "Page {page} of {total}",
+        "previous": "Previous",
+        "next": "Next",
+        "table": {
+          "date": "Date",
+          "branch": "Branch",
+          "start": "Shift start",
+          "end": "Shift end"
+        }
+      },
+      "comingSoon": "This section will be available in a future update."
     },
     "actions": {
       "add": "Add Employee",
@@ -2013,6 +3257,8 @@
     "filters": {
       "branch": "Branch",
       "allBranches": "All branches",
+      "employeeName": "Employee name",
+      "allEmployees": "All employees",
       "role": "Role",
       "allRoles": "All roles",
       "status": "Status",
@@ -2023,7 +3269,8 @@
       "inventory-man": "Inventory Manager",
       "cashier": "Cashier",
       "salesman": "Salesman",
-      "sales-man": "Sales Man"
+      "sales-man": "Sales Man",
+      "maintenance-worker": "Maintenance Worker"
     },
     "status": {
       "active": "Active",
@@ -2041,9 +3288,10 @@
     "sessions": {
       "title": "Employee sessions",
       "description": "Current session status for employees.",
-      "routeUnavailable": "The backend currently uses the session-history route for both history and current sessions. A distinct current-session endpoint is needed before this list can be populated.",
+      "loadError": "Employee sessions could not be loaded.",
       "table": {
         "employee": "Employee name",
+        "branch": "Branch",
         "status": "Status",
         "timestamp": "Time"
       },
@@ -2051,14 +3299,20 @@
         "open": "Open",
         "close": "Closed"
       },
+      "unknownStatus": "Unknown",
       "notStartedYet": "Not started yet",
       "empty": "No employee sessions are available."
     },
     "sessionHistory": {
       "title": "Employee session history",
       "description": "Review and manage previous employee sessions.",
+      "filters": {
+        "dateFrom": "Date from",
+        "dateTo": "Date to"
+      },
       "table": {
         "employee": "Employee name",
+        "branch": "Branch",
         "start": "Start",
         "end": "End"
       },
@@ -2171,7 +3425,7 @@
   },
   "transfers": {
     "title": "Inventory Transfers",
-    "description": "Manage transfers from central inventory to your branches.",
+    "description": "Manage transfers from your inventories to branches or other inventories.",
     "actions": {
       "new": "New Transfer",
       "view": "View",
@@ -2188,14 +3442,25 @@
       "retry": "Retry"
     },
     "filter": {
-      "branch": "Branch",
-      "allBranches": "All branches",
+      "targetType": "Destination type",
+      "allTargetTypes": "All destination types",
+      "targetTypes": {
+        "branch": "Branch",
+        "inventory": "Inventory"
+      },
+      "target": "Destination",
+      "allTargets": "All destinations",
+      "sourceInventory": "Source inventory",
+      "allSourceInventories": "All source inventories",
       "product": "Product",
-      "allProducts": "All products"
+      "allProducts": "All products",
+      "dateFrom": "Date from",
+      "dateTo": "Date to"
     },
     "resultsCount": "{count, plural, one {{count, number, western} transfer} other {{count, number, western} transfers}}",
     "table": {
       "branch": "Branch",
+      "destination": "Destination",
       "product": "Product",
       "timestamp": "Transfer date",
       "quantity": "Quantity",
@@ -2212,49 +3477,74 @@
       "noMatchesTitle": "No matching transfers",
       "noMatchesDescription": "Try another branch or product, or clear your filters.",
       "noTransfersTitle": "No transfers yet",
-      "noTransfersDescription": "Create a transfer from central inventory to a branch."
+      "noTransfersDescription": "Create a transfer from an inventory to a branch or another inventory."
     },
     "form": {
       "createTitle": "New transfer",
       "editTitle": "Edit transfer",
-      "createDescription": "Select a branch, product, and quantity to transfer.",
+      "createDescription": "Select a source inventory, destination type, product, and quantity to transfer.",
       "editDescription": "Update the branch, product, or quantity for this transfer.",
       "branch": "Branch",
       "selectBranch": "Select a branch",
+      "sourceInventory": "Source inventory",
+      "selectSourceInventory": "Select a source inventory",
+      "targetType": "Destination type",
+      "targetTypes": {
+        "inventory": "Inventory",
+        "branch": "Branch"
+      },
+      "target": {
+        "inventory": "Target inventory",
+        "branch": "Target branch"
+      },
+      "selectTarget": {
+        "inventory": "Select target inventory",
+        "branch": "Select target branch"
+      },
+      "noTargetsAvailable": {
+        "inventory": "No other inventories are available.",
+        "branch": "No branches are available."
+      },
       "product": "Product",
       "selectProduct": "Select a product",
-      "availableQuantity": "Available quantity to transfer: {quantity}",
+      "availableQuantity": "Available quantity in this inventory: {quantity}",
       "loadingAvailableQuantity": "Loading available quantity…",
       "availableQuantityError": "Available quantity could not be loaded.",
       "quantity": "Quantity",
       "quantityPlaceholder": "Enter a whole number greater than zero",
       "summaryTitle": "Transfer summary",
       "validation": {
-        "branchRequired": "Select a branch.",
+        "sourceInventoryRequired": "Select a source inventory.",
+        "targetTypeRequired": "Choose a destination type.",
+        "targetRequired": "Select a destination.",
         "productRequired": "Select a product.",
         "quantityRequired": "Enter a quantity.",
-        "quantityInvalid": "Quantity must be a positive whole number."
+        "quantityInvalid": "Quantity must be a positive whole number.",
+        "insufficientQuantity": "Quantity exceeds the stock available in this inventory."
       }
     },
     "details": {
       "description": "Transfer information",
-      "branchId": "Branch ID",
+      "destinationId": "Destination ID",
       "productId": "Product ID",
       "notAvailable": "Not available"
     },
     "delete": {
       "title": "Delete transfer?",
-      "description": "This will remove the transfer of “{product}” to “{branch}”. This action cannot be undone."
+      "description": "This will remove the transfer of “{product}” to “{destination}”. This action cannot be undone."
     },
     "feedback": {
       "created": "Transfer created.",
       "updated": "Transfer updated.",
       "deleted": "Transfer deleted.",
       "loading": "Loading transfers…",
-      "loadingOptions": "Loading branches and products…",
+      "loadingOptions": "Loading inventories, branches, and products…",
+      "noInventories": "Create an inventory before transferring stock.",
+      "noBranches": "No branches are available for branch transfers.",
+      "noProducts": "Add a product before transferring stock.",
       "loadingDetails": "Loading transfer details…",
       "loadError": "Transfers could not be loaded.",
-      "optionsError": "Branch or product options could not be loaded.",
+      "optionsError": "Inventory, branch, or product options could not be loaded.",
       "detailsError": "Transfer details could not be loaded.",
       "saveError": "The transfer could not be saved.",
       "deleteError": "The transfer could not be deleted.",

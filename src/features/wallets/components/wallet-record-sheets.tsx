@@ -2,7 +2,9 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { X } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Sheet,
   SheetContent,
@@ -14,6 +16,7 @@ import {
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 import type { Wallet, WalletTransaction, WalletType } from "../types/wallet";
+import type { WalletTransactionUpdateInput } from "../services/wallets-service";
 
 type WalletDetailsSheetProps = {
   wallet: Wallet | null;
@@ -244,6 +247,187 @@ export function WalletTransactionDetailsSheet({
         <SheetFooter className="border-t border-border p-6">
           <Button type="button" variant="outline" onClick={onClose}>{t("actions.close")}</Button>
         </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+type WalletTransactionFormSheetProps = {
+  transaction: WalletTransaction | null;
+  isSubmitting: boolean;
+  error: string;
+  onClose: () => void;
+  onSubmit: (input: WalletTransactionUpdateInput) => Promise<void>;
+};
+
+export function WalletTransactionFormSheet({
+  transaction,
+  isSubmitting,
+  error,
+  onClose,
+  onSubmit,
+}: WalletTransactionFormSheetProps) {
+  const t = useTranslations("wallets");
+  const locale = useLocale();
+  const [transactionType, setTransactionType] = useState(
+    transaction?.transactionType ?? "",
+  );
+  const [phoneNumber, setPhoneNumber] = useState(transaction?.phoneNumber ?? "");
+  const [moneyAmount, setMoneyAmount] = useState(
+    transaction ? String(transaction.moneyAmount) : "",
+  );
+  const [transactionFee, setTransactionFee] = useState(
+    transaction ? String(transaction.transaction_fee) : "",
+  );
+  const [errors, setErrors] = useState({
+    transactionType: false,
+    moneyAmount: false,
+    transactionFee: false,
+  });
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsedAmount = Number(moneyAmount);
+    const parsedFee = Number(transactionFee);
+    const nextErrors = {
+      transactionType: !transactionType.trim(),
+      moneyAmount: !Number.isFinite(parsedAmount) || parsedAmount <= 0,
+      transactionFee: !Number.isFinite(parsedFee) || parsedFee < 0,
+    };
+    setErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return;
+
+    void onSubmit({
+      transactionType: transactionType.trim(),
+      phoneNumber: phoneNumber.trim(),
+      moneyAmount: parsedAmount,
+      transaction_fee: parsedFee,
+    });
+  }
+
+  return (
+    <Sheet open={transaction !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side={locale === "ar" ? "left" : "right"}
+        showCloseButton={false}
+        className="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg"
+      >
+        <form noValidate onSubmit={handleSubmit} className="flex min-h-full flex-col">
+          <SheetHeader className="relative border-b border-border p-6 pe-14">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("actions.close")}
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="absolute end-3 top-3"
+            >
+              <X aria-hidden="true" />
+            </Button>
+            <SheetTitle>{t("transactions.form.editTitle")}</SheetTitle>
+            <SheetDescription>{t("transactions.form.description")}</SheetDescription>
+          </SheetHeader>
+          {error && (
+            <p role="alert" className="mx-6 mt-5 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="space-y-5 p-6">
+            <div className="space-y-2">
+              <label htmlFor="wallet-transaction-type" className="text-sm font-medium">
+                {t("transactions.type")}
+              </label>
+              <Input
+                id="wallet-transaction-type"
+                value={transactionType}
+                disabled={isSubmitting}
+                onChange={(event) => {
+                  setTransactionType(event.currentTarget.value);
+                  setErrors((current) => ({ ...current, transactionType: false }));
+                }}
+                aria-invalid={errors.transactionType}
+                aria-required="true"
+              />
+              {errors.transactionType && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("transactions.form.typeRequired")}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="wallet-transaction-phone" className="text-sm font-medium">
+                {t("transactions.phone")}
+              </label>
+              <Input
+                id="wallet-transaction-phone"
+                type="tel"
+                dir="auto"
+                value={phoneNumber}
+                disabled={isSubmitting}
+                onChange={(event) => setPhoneNumber(event.currentTarget.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="wallet-transaction-amount" className="text-sm font-medium">
+                {t("transactions.amount")}
+              </label>
+              <Input
+                id="wallet-transaction-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                value={moneyAmount}
+                disabled={isSubmitting}
+                onChange={(event) => {
+                  setMoneyAmount(event.currentTarget.value);
+                  setErrors((current) => ({ ...current, moneyAmount: false }));
+                }}
+                aria-invalid={errors.moneyAmount}
+                aria-required="true"
+              />
+              {errors.moneyAmount && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("transactions.form.amountInvalid")}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="wallet-transaction-fee" className="text-sm font-medium">
+                {t("transactions.fee")}
+              </label>
+              <Input
+                id="wallet-transaction-fee"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={transactionFee}
+                disabled={isSubmitting}
+                onChange={(event) => {
+                  setTransactionFee(event.currentTarget.value);
+                  setErrors((current) => ({ ...current, transactionFee: false }));
+                }}
+                aria-invalid={errors.transactionFee}
+                aria-required="true"
+              />
+              {errors.transactionFee && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("transactions.form.feeInvalid")}
+                </p>
+              )}
+            </div>
+          </div>
+          <SheetFooter className="mt-auto flex-row justify-end border-t border-border p-6">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+              {t("actions.cancel")}
+            </Button>
+            <Button type="submit" disabled={!transaction || isSubmitting}>
+              {isSubmitting ? t("actions.saving") : t("actions.saveChanges")}
+            </Button>
+          </SheetFooter>
+        </form>
       </SheetContent>
     </Sheet>
   );

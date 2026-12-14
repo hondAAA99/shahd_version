@@ -21,10 +21,11 @@ import { DeleteExpenseSheet } from './delete-expense-sheet'
 import { DeferredExpensesSection } from './deferred-expenses-section'
 import { ExpenseDetailsSheet } from './expense-details-sheet'
 import { ExpenseFormSheet } from './expense-form-sheet'
+import { ExpenseStatisticsPanel } from './expense-statistics-panel'
 import { ExpensesTable } from './expenses-table'
 
 const EMPTY_PAGE: ExpensePage = {
-  meta: { totalDoc: 0, currentPage: 1, totalPages: 1, limit: 10 },
+  meta: { totalDoc: 0, currentPage: 1, totalPages: 1, limit: 50 },
   data: [],
 }
 
@@ -33,11 +34,17 @@ export function ExpensesManagement() {
   const locale = useLocale()
   const { user, token } = useAuth()
   const canManage = user?.role === 'admin'
-  const [section, setSection] = useState<'expenses' | 'deferred'>('expenses')
+  const sections = canManage
+    ? (['expenses', 'deferred', 'statistics'] as const)
+    : (['expenses', 'deferred'] as const)
+  const [section, setSection] = useState<
+    'expenses' | 'deferred' | 'statistics'
+  >('expenses')
   const [expenses, setExpenses] = useState(EMPTY_PAGE)
   const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(10)
-  const [timestamp, setTimestamp] = useState('')
+  const [limit, setLimit] = useState(50)
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [reloadCounter, setReloadCounter] = useState(0)
   const [loadedRequestKey, setLoadedRequestKey] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -51,7 +58,7 @@ export function ExpensesManagement() {
     kind: 'success' | 'error'
     message: string
   } | null>(null)
-  const requestKey = `${page}:${limit}:${timestamp}:${reloadCounter}`
+  const requestKey = `${page}:${limit}:${dateFrom}:${dateTo}:${reloadCounter}`
   const isLoading = canManage && loadedRequestKey !== requestKey
 
   useEffect(() => {
@@ -62,7 +69,8 @@ export function ExpensesManagement() {
     void listExpenses(token, {
       page,
       limit,
-      timestamp: timestamp.trim() || undefined,
+      dateFrom: dateFrom.trim() || undefined,
+      dateTo: dateTo.trim() || undefined,
     })
       .then(result => {
         if (!cancelled) {
@@ -81,7 +89,7 @@ export function ExpensesManagement() {
     return () => {
       cancelled = true
     }
-  }, [canManage, limit, page, requestKey, t, timestamp, token])
+  }, [canManage, dateFrom, dateTo, limit, page, requestKey, t, token])
   function openCreate() {
     if (!canManage) return
     setFeedback(null)
@@ -195,7 +203,7 @@ export function ExpensesManagement() {
         aria-label={t('sections.label')}
         className='flex gap-1 overflow-x-auto border-b border-border'
       >
-        {(['expenses', 'deferred'] as const).map((item, index) => (
+        {sections.map((item, index) => (
           <button
             key={item}
             id={`expenses-tab-${item}`}
@@ -205,20 +213,22 @@ export function ExpensesManagement() {
             aria-controls={`expenses-panel-${item}`}
             onClick={() => setSection(item)}
             onKeyDown={(event) => {
-              const nextKey = event.key === (locale === 'ar' ? 'ArrowLeft' : 'ArrowRight')
-              const previousKey = event.key === (locale === 'ar' ? 'ArrowRight' : 'ArrowLeft')
+              const nextKey =
+                event.key === (locale === 'ar' ? 'ArrowLeft' : 'ArrowRight')
+              const previousKey =
+                event.key === (locale === 'ar' ? 'ArrowRight' : 'ArrowLeft')
               const nextIndex = nextKey
-                ? (index + 1) % 2
+                ? (index + 1) % sections.length
                 : previousKey
-                  ? (index + 1) % 2
+                  ? (index - 1 + sections.length) % sections.length
                   : event.key === 'Home'
                     ? 0
                     : event.key === 'End'
-                      ? 1
+                      ? sections.length - 1
                       : null
               if (nextIndex !== null) {
                 event.preventDefault()
-                setSection(nextIndex === 0 ? 'expenses' : 'deferred')
+                setSection(sections[nextIndex])
                 event.currentTarget.parentElement
                   ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
                   ?.focus()
@@ -274,15 +284,21 @@ export function ExpensesManagement() {
 
       <ExpensesTable
         expenses={expenses}
-        timestamp={timestamp}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
         isLoading={isLoading}
         canManage={canManage}
-        onTimestampChange={value => {
-          setTimestamp(value)
+        onDateFromChange={value => {
+          setDateFrom(value)
+          setPage(1)
+        }}
+        onDateToChange={value => {
+          setDateTo(value)
           setPage(1)
         }}
         onClearFilter={() => {
-          setTimestamp('')
+          setDateFrom('')
+          setDateTo('')
           setPage(1)
         }}
         onPageChange={setPage}
@@ -296,6 +312,17 @@ export function ExpensesManagement() {
         onDelete={openDelete}
       />
       </div>
+
+      {canManage ? (
+      <div
+        id='expenses-panel-statistics'
+        role='tabpanel'
+        aria-labelledby='expenses-tab-statistics'
+        hidden={section !== 'statistics'}
+      >
+        {section === 'statistics' ? <ExpenseStatisticsPanel /> : null}
+      </div>
+      ) : null}
 
       <div
         id='expenses-panel-deferred'

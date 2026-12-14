@@ -49,11 +49,10 @@ export function ExpenseFormSheet({
     expense ? String(expense.price) : "",
   );
   const [timestamp, setTimestamp] = useState(
-    toLocalDateTimeValue(expense?.timestamp),
+    toLocalDateTimeValue(expense?.deferredDate ?? expense?.createdAt),
   );
   const [errors, setErrors] = useState({
     expenseName: false,
-    expenseDetail: false,
     price: false,
     timestamp: false,
   });
@@ -63,7 +62,6 @@ export function ExpenseFormSheet({
     const parsedPrice = Number(price);
     const nextErrors = {
       expenseName: !expenseName.trim(),
-      expenseDetail: !expenseDetail.trim(),
       price: !Number.isFinite(parsedPrice) || parsedPrice <= 0,
       timestamp: !timestamp || !Number.isFinite(new Date(timestamp).getTime()),
     };
@@ -73,7 +71,7 @@ export function ExpenseFormSheet({
 
     void onSubmit({
       expenseName: expenseName.trim(),
-      expenseDetail: expenseDetail.trim(),
+      expenseDetail: expenseDetail.trim() || undefined,
       price: parsedPrice,
       timestamp: new Date(timestamp).toISOString(),
     });
@@ -136,8 +134,6 @@ export function ExpenseFormSheet({
             <Field
               id="expense-detail"
               label={t("form.detailLabel")}
-              error={errors.expenseDetail}
-              errorMessage={t("form.validation.detailRequired")}
             >
               <textarea
                 id="expense-detail"
@@ -147,11 +143,7 @@ export function ExpenseFormSheet({
                 disabled={isSubmitting}
                 onChange={(event) => {
                   setExpenseDetail(event.currentTarget.value);
-                  setErrors((current) => ({ ...current, expenseDetail: false }));
                 }}
-                aria-invalid={errors.expenseDetail}
-                aria-required="true"
-                aria-describedby={errors.expenseDetail ? "expense-detail-error" : undefined}
                 placeholder={t("form.detailPlaceholder")}
                 className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50"
               />
@@ -226,14 +218,14 @@ export function ExpenseFormSheet({
 function Field({
   id,
   label,
-  error,
-  errorMessage,
+  error = false,
+  errorMessage = "",
   children,
 }: {
   id: string;
   label: string;
-  error: boolean;
-  errorMessage: string;
+  error?: boolean;
+  errorMessage?: string;
   children: ReactNode;
 }) {
   return (

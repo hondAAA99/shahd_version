@@ -28,7 +28,7 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
   const t = useTranslations("productTypes");
   const activeLocale = useLocale() === "ar" ? "ar" : "en";
   const router = useRouter();
-  const { token, user, logout } = useAuth();
+  const { token, user } = useAuth();
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<ProductTypeSortKey>("createdAt");
@@ -59,13 +59,12 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
       setFeedback(message);
 
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     } finally {
       setIsLoading(false);
     }
-  }, [logout, router, t, token]);
+  }, [router, t, token]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -124,8 +123,7 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
       setFeedback(message);
 
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     }
   }
@@ -146,8 +144,7 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
       setFeedback(message);
 
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     }
   }

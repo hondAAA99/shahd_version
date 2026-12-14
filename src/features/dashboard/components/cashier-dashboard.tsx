@@ -4,27 +4,31 @@ import {
   Banknote,
   CalendarDays,
   ChartNoAxesCombined,
+  MapPin,
   Plus,
   ReceiptText,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, formatDate, formatDateKey, formatNumber } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatDateKey,
+  formatNumber,
+} from "@/lib/format";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { getBranchDetailsFromApi } from "@/features/branches/services/branches-api-service";
-import type { Branch, BranchSupply } from "@/features/branches/types/branch";
+import type { Branch } from "@/features/branches/types/branch";
+import { listBranchWorkers } from "@/features/employees/services/employees-api-service";
+import type { BranchSalesman } from "@/features/employees/types/employee";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { ApiClientError } from "@/lib/api-client";
 import {
+  cancelReceipt,
+  confirmSale,
   getReceiptDetails,
   listReceipts,
   type ReceiptPage,
@@ -38,12 +42,19 @@ import { ReceiptPrintDocument } from "@/features/sales/components/receipt-print-
 import { getCashierDashboardData } from "../services/cashier-dashboard-service";
 import type {
   CashierDashboardData,
+  CashierReceiptFilters,
   CashierReceipt,
 } from "../types/cashier-dashboard";
 import { DashboardKpiCard } from "./dashboard-kpi-card";
 import { CashierReceiptDetailsSheet } from "./cashier-receipt-details-sheet";
 import { CashierReceiptsTable } from "./cashier-receipts-table";
 import { CreateSaleSheet } from "@/features/sales/components/create-sale-sheet";
+import {
+  CashierReceiptConfirmationDialog,
+  type ReceiptConfirmationValues,
+} from "./cashier-receipt-confirmation-dialog";
+import { CashierReceiptCancellationDialog } from "./cashier-receipt-cancellation-dialog";
+import { DeferredSalesSection } from "@/features/sales/components/deferred-sales-section";
 
 type CashierDashboardProps = {
   locale: Locale;
@@ -52,10 +63,20 @@ type CashierDashboardProps = {
 type LoadState = "loading" | "ready" | "error";
 type BranchLoadState = "loading" | "ready" | "error";
 type ReceiptLoadState = "loading" | "ready" | "error";
+type EmployeeFilterLoadState = "loading" | "ready" | "error";
+type CashierSalesSection = "receipts" | "deferred";
 type CashierReceiptPage = Omit<ReceiptPage, "data"> & {
   data: CashierReceipt[];
 };
 
+const initialReceiptFilters: CashierReceiptFilters = {
+  receiptNumber: "",
+  dateFrom: "",
+  dateTo: "",
+  status: "",
+  paymentMethod: "",
+  employeeId: "",
+};
 const SHOW_CASHIER_SUMMARY_CARDS = false;
 const receiptPageSize = 10;
 
@@ -63,28 +84,41 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
   const t = useTranslations("cashierDashboard");
   const sales = useTranslations("saleWorkflow");
   const router = useRouter();
-  const { token, user, isLoading: authLoading, logout } = useAuth();
+  const { token, user, isLoading: authLoading } = useAuth();
   const [dateKey, setDateKey] = useState("2026-11-14");
   const [dateLabel, setDateLabel] = useState<string | null>(null);
+  const [activeSalesSection, setActiveSalesSection] =
+    useState<CashierSalesSection>("receipts");
   const [data, setData] = useState<CashierDashboardData | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [retryCount, setRetryCount] = useState(0);
   const [branch, setBranch] = useState<Branch | null>(null);
-  const [supply, setSupply] = useState<BranchSupply | null>(null);
   const [branchLoadState, setBranchLoadState] =
     useState<BranchLoadState>("loading");
-  const [branchLoadError, setBranchLoadError] = useState("");
   const [branchRetryCount, setBranchRetryCount] = useState(0);
   const [viewingReceipt, setViewingReceipt] = useState<CashierReceipt | null>(
     null,
   );
-  const [receiptPage, setReceiptPage] =
-    useState<CashierReceiptPage | null>(null);
+  const [receiptPage, setReceiptPage] = useState<CashierReceiptPage | null>(
+    null,
+  );
   const [receiptPageNumber, setReceiptPageNumber] = useState(1);
   const [receiptLoadState, setReceiptLoadState] =
     useState<ReceiptLoadState>("loading");
   const [receiptLoadError, setReceiptLoadError] = useState("");
   const [receiptRetryCount, setReceiptRetryCount] = useState(0);
+  const [receiptFilters, setReceiptFilters] = useState<CashierReceiptFilters>(
+    initialReceiptFilters,
+  );
+  const [debouncedReceiptFilters, setDebouncedReceiptFilters] =
+    useState<CashierReceiptFilters>(initialReceiptFilters);
+  const [receiptEmployees, setReceiptEmployees] = useState<BranchSalesman[]>(
+    [],
+  );
+  const [employeeFilterLoadState, setEmployeeFilterLoadState] =
+    useState<EmployeeFilterLoadState>("loading");
+  const [employeeFilterLoadError, setEmployeeFilterLoadError] = useState("");
+  const [employeeFilterRetryCount, setEmployeeFilterRetryCount] = useState(0);
   const [printingReceiptId, setPrintingReceiptId] = useState<string | null>(
     null,
   );
@@ -94,6 +128,17 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
   const [printError, setPrintError] = useState("");
   const [createSaleOpen, setCreateSaleOpen] = useState(false);
   const [saleFeedback, setSaleFeedback] = useState("");
+  const [confirmingReceipt, setConfirmingReceipt] =
+    useState<CashierReceipt | null>(null);
+  const [cancelingReceipt, setCancelingReceipt] =
+    useState<CashierReceipt | null>(null);
+  const [confirmingReceiptId, setConfirmingReceiptId] = useState<string | null>(
+    null,
+  );
+  const [cancelingReceiptId, setCancelingReceiptId] = useState<string | null>(
+    null,
+  );
+  const [receiptActionError, setReceiptActionError] = useState("");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -135,14 +180,11 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
     void Promise.resolve().then(async () => {
       if (!active) return;
       setBranch(null);
-      setSupply(null);
-      setBranchLoadError("");
 
       if (authLoading) return;
 
       if (!token || user?.role !== "cashier" || !user.branchId) {
         setBranchLoadState("error");
-        setBranchLoadError(t("branchCard.unassigned"));
         return;
       }
 
@@ -151,23 +193,71 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
         const details = await getBranchDetailsFromApi(token, user.branchId);
         if (!active) return;
         setBranch(details.branch);
-        setSupply(details.supply);
         setBranchLoadState("ready");
       } catch (error) {
         if (!active) return;
         if (error instanceof ApiClientError && error.status === 401) {
-          logout();
-          router.replace("/login");
+          router.replace("/access-denied");
         }
         setBranchLoadState("error");
-        setBranchLoadError(t("branchCard.loadError"));
       }
     });
 
     return () => {
       active = false;
     };
-  }, [authLoading, branchRetryCount, logout, router, t, token, user]);
+  }, [authLoading, branchRetryCount, router, t, token, user]);
+
+  useEffect(() => {
+    let active = true;
+
+    void Promise.resolve().then(async () => {
+      if (!active || authLoading) return;
+      setEmployeeFilterLoadState("loading");
+      setEmployeeFilterLoadError("");
+
+      if (!token || user?.role !== "cashier" || !user.branchId) {
+        setReceiptEmployees([]);
+        setEmployeeFilterLoadState("error");
+        setEmployeeFilterLoadError(t("receipts.employeesLoadError"));
+        return;
+      }
+
+      try {
+        const employees = await listBranchWorkers(token, "salesMan");
+        if (!active) return;
+        setReceiptEmployees(employees);
+        setEmployeeFilterLoadState("ready");
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof ApiClientError && error.status === 401) {
+          router.replace("/access-denied");
+        }
+        setEmployeeFilterLoadState("error");
+        setEmployeeFilterLoadError(t("receipts.employeesLoadError"));
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    authLoading,
+    employeeFilterRetryCount,
+    router,
+    t,
+    token,
+    user?.branchId,
+    user?.role,
+  ]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedReceiptFilters(receiptFilters),
+      300,
+    );
+    return () => window.clearTimeout(timer);
+  }, [receiptFilters]);
 
   useEffect(() => {
     let active = true;
@@ -191,6 +281,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
           role: "cashier",
           page: receiptPageNumber,
           limit: receiptPageSize,
+          ...debouncedReceiptFilters,
         });
         const receipts = result.data.map(mapReceiptApiRecord);
         if (!active) return;
@@ -200,8 +291,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
       } catch (error) {
         if (!active) return;
         if (error instanceof ApiClientError && error.status === 401) {
-          logout();
-          router.replace("/login");
+          router.replace("/access-denied");
         }
         setReceiptPage(null);
         setReceiptLoadState("error");
@@ -214,13 +304,13 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
     };
   }, [
     authLoading,
-    logout,
     receiptPageNumber,
     receiptRetryCount,
     router,
     t,
     token,
     user?.role,
+    debouncedReceiptFilters,
   ]);
 
   useEffect(() => {
@@ -293,13 +383,78 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
       setPrintReceipt(mapReceiptDetails(details, receipt._id));
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
       setPrintError(t("receipts.printError"));
     } finally {
       setPrintingReceiptId(null);
     }
+  }
+
+  async function handleConfirmReceipt(values: ReceiptConfirmationValues) {
+    if (!token || !confirmingReceipt || confirmingReceiptId) return;
+    setConfirmingReceiptId(confirmingReceipt._id);
+    setReceiptActionError("");
+    try {
+      await confirmSale(token, {
+        receiptId: confirmingReceipt._id,
+        paymentMethod: values.paymentMethod,
+        desiredSalePercentage: values.discountPercentage,
+        clientData: {
+          name: values.clientName,
+          phoneNumber: values.clientPhoneNumber,
+        },
+        ...(values.comments ? { comments: values.comments } : {}),
+      });
+      setConfirmingReceipt(null);
+      setReceiptPageNumber(1);
+      setReceiptRetryCount((count) => count + 1);
+      setBranchRetryCount((count) => count + 1);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        router.replace("/access-denied");
+      }
+      setReceiptActionError(
+        error instanceof ApiClientError && error.message
+          ? error.message
+          : t("receipts.actionError"),
+      );
+    } finally {
+      setConfirmingReceiptId(null);
+    }
+  }
+
+  async function handleCancelReceipt() {
+    if (!token || !cancelingReceipt || cancelingReceiptId) return;
+    setCancelingReceiptId(cancelingReceipt._id);
+    setReceiptActionError("");
+    try {
+      await cancelReceipt(token, cancelingReceipt._id);
+      setCancelingReceipt(null);
+      setReceiptPageNumber(1);
+      setReceiptRetryCount((count) => count + 1);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        router.replace("/access-denied");
+      }
+      setReceiptActionError(
+        error instanceof ApiClientError && error.message
+          ? error.message
+          : t("receipts.actionError"),
+      );
+    } finally {
+      setCancelingReceiptId(null);
+    }
+  }
+
+  function handleReceiptFiltersChange(filters: CashierReceiptFilters) {
+    setReceiptFilters(filters);
+    setReceiptPageNumber(1);
+  }
+
+  function clearReceiptFilters() {
+    setReceiptFilters(initialReceiptFilters);
+    setReceiptPageNumber(1);
   }
 
   return (
@@ -316,21 +471,37 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
           <h1 className="type-page-title mt-2">
             {t("welcome", { name: data.cashierName })}
           </h1>
-          <p className="type-secondary mt-2">
-            {t("overviewDescription", { branch: branchName })}
+          <p className="type-secondary mt-2 flex items-center gap-1.5">
+            <MapPin aria-hidden="true" className="size-4 shrink-0" />
+            {branchName}
           </p>
+          {branchLoadState === "error" && user?.branchId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              onClick={() => setBranchRetryCount((count) => count + 1)}
+            >
+              {t("actions.retry")}
+            </Button>
+          )}
         </div>
-        <Button type="button" size="lg" onClick={() => setCreateSaleOpen(true)}>
-          <Plus aria-hidden="true" />
-          {t("actions.createSale")}
-        </Button>
       </section>
 
-      {saleFeedback && (
+      {activeSalesSection === "receipts" && saleFeedback && (
         <p role="status" className="text-sm text-success">
           {saleFeedback}
         </p>
       )}
+      {activeSalesSection === "receipts" &&
+        receiptActionError &&
+        !confirmingReceipt &&
+        !cancelingReceipt && (
+          <p role="alert" className="text-sm text-destructive">
+            {receiptActionError}
+          </p>
+        )}
 
       {SHOW_CASHIER_SUMMARY_CARDS && (
         <section
@@ -364,109 +535,100 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
         </section>
       )}
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)]">
-        <div className="space-y-3">
-          {printError && (
-            <p role="alert" className="text-sm text-destructive">
-              {printError}
-            </p>
-          )}
-        <CashierReceiptsTable
-          receipts={
-            receiptPage?.data ?? []
-          }
-          total={receiptPage?.total ?? 0}
-          page={receiptPage?.page ?? receiptPageNumber}
-          totalPages={receiptPage?.totalPages ?? 0}
-          loadState={receiptLoadState}
-          error={receiptLoadError}
-          printingReceiptId={printingReceiptId}
-          locale={locale}
-          onView={setViewingReceipt}
-          onPrint={handlePrintReceipt}
-          onRetry={() => setReceiptRetryCount((count) => count + 1)}
-          onPageChange={setReceiptPageNumber}
-        />
+      <section className="space-y-3">
+        <div
+          role="tablist"
+          aria-label={t("sections.label")}
+          className="flex flex-wrap gap-2 border-b border-border"
+        >
+          {(["receipts", "deferred"] as const).map((section) => (
+            <Button
+              key={section}
+              type="button"
+              role="tab"
+              aria-selected={activeSalesSection === section}
+              aria-controls={`cashier-sales-panel-${section}`}
+              id={`cashier-sales-tab-${section}`}
+              variant={activeSalesSection === section ? "default" : "ghost"}
+              className="rounded-b-none"
+              onClick={() => {
+                if (section === "deferred") setCreateSaleOpen(false);
+                setActiveSalesSection(section);
+              }}
+            >
+              {t(`sections.${section}`)}
+            </Button>
+          ))}
         </div>
-        <Card className="self-start">
-          <CardHeader>
-            <CardTitle>{t("branchCard.title")}</CardTitle>
-            <CardDescription>{t("branchCard.description")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm text-muted-foreground">
-                {t("branchCard.branch")}
-              </span>
-              <span className="text-sm font-medium">{branchName}</span>
+        {activeSalesSection === "receipts" ? (
+          <section
+            id="cashier-sales-panel-receipts"
+            role="tabpanel"
+            aria-labelledby="cashier-sales-tab-receipts"
+            className="space-y-3"
+          >
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => setCreateSaleOpen(true)}
+              >
+                <Plus aria-hidden="true" />
+                {t("actions.createSale")}
+              </Button>
             </div>
-            <div className="border-t border-border pt-4">
-              <h3 className="text-sm font-semibold">
-                {t("branchCard.salesSection")}
-              </h3>
-              {branchLoadState === "loading" ? (
-                <p role="status" className="mt-3 text-sm text-muted-foreground">
-                  {t("branchCard.loading")}
-                </p>
-              ) : branchLoadState === "error" ? (
-                <div className="mt-3 space-y-3">
-                  <p role="alert" className="text-sm text-destructive">
-                    {branchLoadError}
-                  </p>
-                  {user?.role === "cashier" && user.branchId && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setBranchRetryCount((count) => count + 1)}
-                    >
-                      {t("actions.retry")}
-                    </Button>
-                  )}
-                </div>
-              ) : supply ? (
-                <dl className="mt-3 grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">
-                      {t("branchCard.receiptsTotal")}
-                    </dt>
-                    <dd dir="ltr" className="text-sm font-medium">
-                      {formatNumber(supply.receiptsTotal, locale)}
-                    </dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">
-                      {t("branchCard.salesTotal")}
-                    </dt>
-                    <dd dir="ltr" className="text-sm font-medium">
-                      {formatNumber(supply.salesTotal, locale)}
-                    </dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">
-                      {t("branchCard.maintenanceSum")}
-                    </dt>
-                    <dd dir="ltr" className="text-sm font-medium">
-                      {formatNumber(supply.maintenanceSum, locale)}
-                    </dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-xs text-muted-foreground">
-                      {t("branchCard.maintenanceTotal")}
-                    </dt>
-                    <dd dir="ltr" className="text-sm font-medium">
-                      {formatNumber(supply.maintenanceTotal, locale)}
-                    </dd>
-                  </div>
-                </dl>
-              ) : (
-                <p className="mt-3 text-sm text-muted-foreground">
-                  {t("branchCard.supplyUnavailable")}
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+            {printError && (
+              <p role="alert" className="text-sm text-destructive">
+                {printError}
+              </p>
+            )}
+            <CashierReceiptsTable
+              receipts={receiptPage?.data ?? []}
+              total={receiptPage?.total ?? 0}
+              page={receiptPage?.page ?? receiptPageNumber}
+              totalPages={receiptPage?.totalPages ?? 0}
+              loadState={receiptLoadState}
+              error={receiptLoadError}
+              printingReceiptId={printingReceiptId}
+              confirmingReceiptId={
+                confirmingReceiptId ?? confirmingReceipt?._id ?? null
+              }
+              cancelingReceiptId={
+                cancelingReceiptId ?? cancelingReceipt?._id ?? null
+              }
+              locale={locale}
+              filterValues={receiptFilters}
+              employees={receiptEmployees}
+              employeeLoadState={employeeFilterLoadState}
+              employeeLoadError={employeeFilterLoadError}
+              onView={setViewingReceipt}
+              onPrint={handlePrintReceipt}
+              onFiltersChange={handleReceiptFiltersChange}
+              onClearFilters={clearReceiptFilters}
+              onRetryEmployees={() =>
+                setEmployeeFilterRetryCount((count) => count + 1)
+              }
+              onConfirm={(receipt) => {
+                setReceiptActionError("");
+                setConfirmingReceipt(receipt);
+              }}
+              onCancel={(receipt) => {
+                setReceiptActionError("");
+                setCancelingReceipt(receipt);
+              }}
+              onRetry={() => setReceiptRetryCount((count) => count + 1)}
+              onPageChange={setReceiptPageNumber}
+            />
+          </section>
+        ) : (
+          <section
+            id="cashier-sales-panel-deferred"
+            role="tabpanel"
+            aria-labelledby="cashier-sales-tab-deferred"
+          >
+            <DeferredSalesSection />
+          </section>
+        )}
       </section>
 
       <CashierReceiptDetailsSheet
@@ -478,17 +640,49 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
           if (!open) setViewingReceipt(null);
         }}
       />
-      {createSaleOpen && (
+      <CashierReceiptConfirmationDialog
+        key={confirmingReceipt?._id ?? "no-receipt"}
+        receipt={confirmingReceipt}
+        error={receiptActionError}
+        isSubmitting={confirmingReceiptId !== null}
+        locale={locale}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmingReceipt(null);
+            setReceiptActionError("");
+          }
+        }}
+        onConfirm={handleConfirmReceipt}
+      />
+      <CashierReceiptCancellationDialog
+        receipt={cancelingReceipt}
+        error={receiptActionError}
+        isSubmitting={cancelingReceiptId !== null}
+        locale={locale}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCancelingReceipt(null);
+            setReceiptActionError("");
+          }
+        }}
+        onConfirm={handleCancelReceipt}
+      />
+      {activeSalesSection === "receipts" && createSaleOpen && (
         <CreateSaleSheet
           key={createSaleOpen ? "open" : "closed"}
           open={createSaleOpen}
           locale={locale}
           onOpenChange={setCreateSaleOpen}
-          onSaleComplete={(receiptId) => {
+          onSaleComplete={(receiptNumber, outcome) => {
             setSaleFeedback(
-              sales("feedback.completed", { reference: receiptId }),
+              outcome === "canceled"
+                ? t("receipts.canceledFeedback", { reference: receiptNumber })
+                : sales("feedback.completed", { reference: receiptNumber }),
             );
             setCreateSaleOpen(false);
+            setReceiptPageNumber(1);
+            setReceiptRetryCount((count) => count + 1);
+            setBranchRetryCount((count) => count + 1);
           }}
         />
       )}

@@ -27,8 +27,6 @@ const numericFields = [
   "batch_selling_price_per_piece",
   "batch_wholesale_price_per_piece",
   "total_quantity",
-  "supplierdepositAmount",
-  "supplierNextDepositAmount",
 ] as const satisfies readonly (keyof StockCreateFormValues)[];
 
 const editableFields = [
@@ -66,9 +64,6 @@ function getInitialValues(stock: StockRecord | null): StockFormState {
       : "",
     total_quantity: stock ? String(stock.total_quantity) : "",
     supplierId: "",
-    supplierdepositAmount: "",
-    supplierNextDepositAmount: "",
-    NextdeositDate: "",
     comments: "",
     current_selling_price_per_piece: stock
       ? String(stock.current_selling_price_per_piece)
@@ -176,15 +171,6 @@ export function StockFormSheet({
       }
     }
 
-    if (!values.NextdeositDate) {
-      nextErrors.NextdeositDate = t("form.validation.dateRequired");
-    } else if (Number.isNaN(new Date(values.NextdeositDate).getTime())) {
-      nextErrors.NextdeositDate = t("form.validation.dateInvalid");
-    }
-    if (!values.comments.trim()) {
-      nextErrors.comments = t("form.validation.commentsRequired");
-    }
-
     if (Object.keys(nextErrors).length > 0 || !selectedProduct) {
       setErrors(nextErrors);
       return;
@@ -198,18 +184,11 @@ export function StockFormSheet({
       values.batch_wholesale_price_per_piece,
     );
     const quantity = parseNonNegativeNumber(values.total_quantity);
-    const depositAmount = parseNonNegativeNumber(values.supplierdepositAmount);
-    const nextDepositAmount = parseNonNegativeNumber(
-      values.supplierNextDepositAmount,
-    );
-
     if (
       purchasePrice === undefined ||
       sellingPrice === undefined ||
       wholesalePrice === undefined ||
-      quantity === undefined ||
-      depositAmount === undefined ||
-      nextDepositAmount === undefined
+      quantity === undefined
     ) {
       setErrors({ form: t("form.validation.nonNegative") });
       return;
@@ -221,10 +200,9 @@ export function StockFormSheet({
       batch_wholesale_price_per_piece: wholesalePrice,
       total_quantity: quantity,
       supplierId: values.supplierId,
-      supplierdepositAmount: depositAmount,
-      supplierNextDepositAmount: nextDepositAmount,
-      NextdeositDate: new Date(values.NextdeositDate).toISOString(),
-      comments: values.comments.trim(),
+      ...(values.comments.trim()
+        ? { comments: values.comments.trim() }
+        : {}),
       serialNumber: selectedProduct.serialNumber,
     });
   }
@@ -407,48 +385,6 @@ export function StockFormSheet({
                   )}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <NumberField
-                    id="stock-deposit"
-                    label={t("form.depositAmount")}
-                    value={values.supplierdepositAmount}
-                    error={errors.supplierdepositAmount}
-                    onChange={(value) =>
-                      setValue("supplierdepositAmount", value)
-                    }
-                  />
-                  <NumberField
-                    id="stock-next-deposit"
-                    label={t("form.nextDepositAmount")}
-                    value={values.supplierNextDepositAmount}
-                    error={errors.supplierNextDepositAmount}
-                    onChange={(value) =>
-                      setValue("supplierNextDepositAmount", value)
-                    }
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="stock-next-deposit-date" className="text-sm font-medium">
-                    {t("form.nextDepositDate")}
-                  </label>
-                  <Input
-                    id="stock-next-deposit-date"
-                    type="datetime-local"
-                    value={values.NextdeositDate}
-                    onChange={(event) =>
-                      setValue("NextdeositDate", event.currentTarget.value)
-                    }
-                    aria-invalid={Boolean(errors.NextdeositDate)}
-                    aria-required="true"
-                  />
-                  {errors.NextdeositDate && (
-                    <p role="alert" className="text-sm text-destructive">
-                      {errors.NextdeositDate}
-                    </p>
-                  )}
-                </div>
-
                 <div className="space-y-2">
                   <label htmlFor="stock-comments" className="text-sm font-medium">
                     {t("form.comments")}
@@ -460,7 +396,6 @@ export function StockFormSheet({
                       setValue("comments", event.currentTarget.value)
                     }
                     aria-invalid={Boolean(errors.comments)}
-                    aria-required="true"
                     rows={3}
                     className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive"
                     placeholder={t("form.commentsPlaceholder")}

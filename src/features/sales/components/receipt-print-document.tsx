@@ -3,16 +3,23 @@
 import { useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/routing";
 import { formatCurrency, formatDate } from "@/lib/format";
+import type { ReceiptSaleStatus } from "@/features/dashboard/types/cashier-dashboard";
+import { getReceiptStatusTranslationKey } from "@/features/dashboard/utils/receipt-labels";
 
 export type ReceiptPrintDocumentData = {
   referenceNumber: string;
   timestamp?: string;
+  status?: ReceiptSaleStatus;
   salesmanName?: string;
+  cashierName?: string;
+  branchName?: string;
   clientName?: string;
   clientPhoneNumber?: string;
   paymentMethod?: string;
   comments?: string;
   subtotal?: number;
+  discount?: number;
+  totalAmount?: number;
   items: Array<{
     productId?: string;
     productName?: string;
@@ -44,6 +51,9 @@ export function ReceiptPrintDocument({
   const paymentMethodLabel = receipt.paymentMethod
     ? paymentMethodLabels[receipt.paymentMethod] ?? receipt.paymentMethod
     : undefined;
+  const statusKey = receipt.status
+    ? getReceiptStatusTranslationKey(receipt.status)
+    : undefined;
 
   return (
     <article
@@ -70,10 +80,28 @@ export function ReceiptPrintDocument({
             })}
           />
         )}
+        {receipt.status && (
+          <ReceiptField
+            label={t("receipts.status")}
+            value={statusKey ? t(statusKey) : receipt.status}
+          />
+        )}
         {receipt.salesmanName && (
           <ReceiptField
             label={workflow("salesman")}
             value={receipt.salesmanName}
+          />
+        )}
+        {receipt.cashierName && (
+          <ReceiptField
+            label={t("receipts.cashier")}
+            value={receipt.cashierName}
+          />
+        )}
+        {receipt.branchName && (
+          <ReceiptField
+            label={t("receipts.branch")}
+            value={receipt.branchName}
           />
         )}
         {receipt.clientName && (
@@ -136,13 +164,36 @@ export function ReceiptPrintDocument({
         ))}
       </section>
 
-      {receipt.subtotal !== undefined && (
+      {(receipt.subtotal !== undefined ||
+        receipt.discount !== undefined ||
+        receipt.totalAmount !== undefined) && (
         <section className="receipt-print-total">
-          <ReceiptField
-            label={workflow("receipt.receiptPrice")}
-            value={formatCurrency(receipt.subtotal, locale)}
-            direction="ltr"
-          />
+          {receipt.subtotal !== undefined && (
+            <ReceiptField
+              label={
+                receipt.discount !== undefined ||
+                receipt.totalAmount !== undefined
+                  ? t("receipts.subtotal")
+                  : workflow("receipt.receiptPrice")
+              }
+              value={formatCurrency(receipt.subtotal, locale)}
+              direction="ltr"
+            />
+          )}
+          {receipt.discount !== undefined && (
+            <ReceiptField
+              label={t("receipts.discount")}
+              value={formatCurrency(receipt.discount, locale)}
+              direction="ltr"
+            />
+          )}
+          {receipt.totalAmount !== undefined && (
+            <ReceiptField
+              label={t("receipts.total")}
+              value={formatCurrency(receipt.totalAmount, locale)}
+              direction="ltr"
+            />
+          )}
         </section>
       )}
 

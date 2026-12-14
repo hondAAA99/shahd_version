@@ -19,12 +19,14 @@ import type { Branch } from "@/features/branches/types/branch";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
+import { formatDateKey } from "@/lib/format";
 import {
   createEmployeeOnApi,
   deleteEmployeeSessionHistory,
   deleteEmployeeFromApi,
   getEmployeeFromApi,
   listEmployeesFromApi,
+  listEmployeeSessions,
   listEmployeeSessionHistory,
   regenerateEmployeePasswordOnApi,
   setEmployeeActiveOnApi,
@@ -40,13 +42,20 @@ import type {
   UpdateEmployeeInput,
 } from "../types/employee";
 import type {
-  EmployeeSessionHistoryRecord,
+  EmployeeSessionBranchReference,
   EmployeeSessionRecord,
+  EmployeeSessionHistoryRecord,
+} from "../types/employee-session";
+import {
+  getEmployeeSessionEmployeeName,
+  getEmployeeSessionHistoryEmployeeName,
 } from "../types/employee-session";
 import { DeleteEmployeeSheet } from "./delete-employee-sheet";
 import { EmployeeCredentialsSheet } from "./employee-credentials-sheet";
 import { EmployeeDetailsSheet } from "./employee-details-sheet";
 import { EmployeeFormSheet } from "./employee-form-sheet";
+import { SalesEntityStatisticsPanel } from "@/features/dashboard/components/sales-statistics-panel";
+import { EmployeeWorkingHoursPanel } from "./employee-working-hours-panel";
 import {
   EmployeeOwnSessionPanel,
   EmployeeSessionHistoryList,
@@ -55,13 +64,15 @@ import {
 import { EmployeesTable } from "./employees-table";
 import { RegeneratePasswordSheet } from "./regenerate-password-sheet";
 
-const initialLimit = 5;
+const initialLimit = 50;
 
 type LoadState = "loading" | "ready" | "error";
 type EmployeeManagementSection =
   | "employees"
   | "sessions"
   | "sessionHistory"
+  | "workingHours"
+  | "salesStatistics"
   | "ownSession";
 
 const emptySessions: EmployeeSessionRecord[] = [];
@@ -82,10 +93,17 @@ function emptyPage(limit: number): EmployeePage {
   };
 }
 
+function getBranchId(
+  branch: EmployeeSessionBranchReference | null | undefined,
+): string {
+  if (!branch) return "";
+  return typeof branch === "string" ? branch : branch._id ?? "";
+}
+
 export function EmployeesManagement() {
   const t = useTranslations("employees");
   const router = useRouter();
-  const { token, user, isLoading: authLoading, logout } = useAuth();
+  const { token, user, isLoading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
   const [section, setSection] =
     useState<EmployeeManagementSection>("employees");
@@ -116,12 +134,27 @@ export function EmployeesManagement() {
   );
   const [feedback, setFeedback] = useState("");
   const [sessionHistoryFeedback, setSessionHistoryFeedback] = useState("");
+  const [sessions, setSessions] = useState<EmployeeSessionRecord[]>(emptySessions);
+  const [sessionsState, setSessionsState] = useState<LoadState>("loading");
+  const [sessionsError, setSessionsError] = useState("");
+  const [sessionsRetry, setSessionsRetry] = useState(0);
+  const [sessionFilters, setSessionFilters] = useState({
+    employeeName: "",
+    status: "",
+    branchId: "",
+  });
   const [sessionHistory, setSessionHistory] =
     useState<EmployeeSessionHistoryRecord[]>(emptySessionHistory);
   const [sessionHistoryState, setSessionHistoryState] =
     useState<LoadState>("loading");
   const [sessionHistoryError, setSessionHistoryError] = useState("");
   const [sessionHistoryRetry, setSessionHistoryRetry] = useState(0);
+  const [sessionHistoryFilters, setSessionHistoryFilters] = useState({
+    employeeName: "",
+    branchId: "",
+    dateFrom: "",
+    dateTo: "",
+  });
   const [editingSession, setEditingSession] =
     useState<EmployeeSessionHistoryRecord | null>(null);
   const [deletingSession, setDeletingSession] =
@@ -136,6 +169,59 @@ export function EmployeesManagement() {
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const listRequestId = useRef(0);
   const activeSection = isAdmin ? section : "ownSession";
+  const sessionEmployeeNames = [
+    ...new Set(
+      sessions.map((session) =>
+        getEmployeeSessionEmployeeName(session.employeeId),
+      ),
+    ),
+  ]
+    .filter((name) => name !== "—")
+    .sort((left, right) => left.localeCompare(right));
+  const sessionHistoryEmployeeNames = [
+    ...new Set(
+      sessionHistory.map((record) =>
+        getEmployeeSessionHistoryEmployeeName(record.employeeId),
+      ),
+    ),
+  ]
+    .filter((name) => name !== "—")
+    .sort((left, right) => left.localeCompare(right));
+  const filteredSessions = sessions.filter((session) => {
+    const employeeName = getEmployeeSessionEmployeeName(
+      session.employeeId,
+    ).toLocaleLowerCase();
+    const employeeBranchId =
+      typeof session.employeeId === "string"
+        ? ""
+        : getBranchId(session.employeeId.branchId);
+    return (
+      (!sessionFilters.employeeName ||
+        employeeName === sessionFilters.employeeName.toLocaleLowerCase()) &&
+      (!sessionFilters.status || session.status === sessionFilters.status) &&
+      (!sessionFilters.branchId ||
+        employeeBranchId === sessionFilters.branchId)
+    );
+  });
+  const filteredSessionHistory = sessionHistory.filter((record) => {
+    const employeeName = getEmployeeSessionHistoryEmployeeName(
+      record.employeeId,
+    ).toLocaleLowerCase();
+    const startDate = new Date(record.start);
+    const dateKey = Number.isFinite(startDate.getTime())
+      ? formatDateKey(startDate)
+      : "";
+    return (
+      (!sessionHistoryFilters.employeeName ||
+        employeeName === sessionHistoryFilters.employeeName.toLocaleLowerCase()) &&
+      (!sessionHistoryFilters.branchId ||
+        getBranchId(record.branchId) === sessionHistoryFilters.branchId) &&
+      (!sessionHistoryFilters.dateFrom ||
+        dateKey >= sessionHistoryFilters.dateFrom) &&
+      (!sessionHistoryFilters.dateTo ||
+        dateKey <= sessionHistoryFilters.dateTo)
+    );
+  });
 
   const handleApiError = useCallback(
     (caught: unknown, fallback: string, preserveSession = false) => {
@@ -143,11 +229,10 @@ export function EmployeesManagement() {
         caught instanceof ApiClientError && caught.status === 401;
       setError(unauthorized && !preserveSession ? t("states.unauthorized") : fallback);
       if (unauthorized && !preserveSession) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   const loadEmployees = useCallback(
@@ -213,6 +298,46 @@ export function EmployeesManagement() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadEmployees(filters);
   }, [activeSection, authLoading, filters, isAdmin, loadEmployees, retryCount]);
+
+  useEffect(() => {
+    if (activeSection !== "sessions" || authLoading || !isAdmin) return;
+
+    let active = true;
+    async function loadSessions() {
+      if (!token) {
+        setSessionsState("error");
+        setSessionsError(t("sessions.loadError"));
+        return;
+      }
+
+      setSessionsState("loading");
+      setSessionsError("");
+      try {
+        const records = await listEmployeeSessions(token);
+        if (!active) return;
+        setSessions(records);
+        setSessionsState("ready");
+      } catch (caught) {
+        if (!active) return;
+        setSessionsState("error");
+        setSessionsError(t("sessions.loadError"));
+        handleApiError(caught, t("sessions.loadError"));
+      }
+    }
+
+    void loadSessions();
+    return () => {
+      active = false;
+    };
+  }, [
+    activeSection,
+    authLoading,
+    handleApiError,
+    isAdmin,
+    sessionsRetry,
+    t,
+    token,
+  ]);
 
   useEffect(() => {
     if (
@@ -357,7 +482,9 @@ export function EmployeesManagement() {
         if (values.name !== editingEmployee.name) updates.name = values.name;
         if (values.role !== editingEmployee.role) updates.role = values.role;
         if (
-          (values.role === "cashier" || values.role === "sales-man") &&
+          (values.role === "cashier" ||
+            values.role === "sales-man" ||
+            values.role === "maintenance-worker") &&
           values.branchId &&
           branches.some((branch) => branch._id === values.branchId) &&
           (values.role !== editingEmployee.role ||
@@ -510,7 +637,8 @@ export function EmployeesManagement() {
               "employees",
               "sessions",
               "sessionHistory",
-              "ownSession",
+              "workingHours",
+              "salesStatistics",
             ] as const)
           : (["ownSession"] as const)
         ).map((item) => (
@@ -532,6 +660,125 @@ export function EmployeesManagement() {
           </button>
         ))}
       </div>
+
+      {isAdmin && activeSection === "sessions" && (
+        <section
+          id="employees-panel-sessions"
+          role="tabpanel"
+          aria-labelledby="employees-tab-sessions"
+          className="space-y-4"
+        >
+          <header>
+            <h2 className="type-section-title">{t("sessions.title")}</h2>
+            <p className="type-secondary mt-2">{t("sessions.description")}</p>
+          </header>
+          {sessionsState === "loading" ? (
+            <Card className="min-h-40 items-center justify-center">
+              <p role="status" className="text-sm text-muted-foreground">
+                {t("states.loading")}
+              </p>
+            </Card>
+          ) : sessionsState === "error" ? (
+            <Card className="min-h-40 items-center justify-center gap-4 text-center">
+              <p role="alert" className="text-sm text-destructive">
+                {sessionsError}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSessionsRetry((count) => count + 1)}
+              >
+                <RefreshCw aria-hidden="true" />
+                {t("actions.retry")}
+              </Button>
+            </Card>
+          ) : (
+            <>
+              <div className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="grid gap-2 text-sm font-medium">
+                  {t("filters.employeeName")}
+                  <select
+                    value={sessionFilters.employeeName}
+                    onChange={(event) =>
+                      setSessionFilters((current) => ({
+                        ...current,
+                        employeeName: event.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+                  >
+                    <option value="">{t("filters.allEmployees")}</option>
+                    {sessionEmployeeNames.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-2 text-sm font-medium">
+                  {t("filters.status")}
+                  <select
+                    value={sessionFilters.status}
+                    onChange={(event) =>
+                      setSessionFilters((current) => ({
+                        ...current,
+                        status: event.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+                  >
+                    <option value="">{t("filters.allStatuses")}</option>
+                    <option value="open">{t("sessions.status.open")}</option>
+                    <option value="close">{t("sessions.status.close")}</option>
+                  </select>
+                </label>
+                <label className="grid gap-2 text-sm font-medium">
+                  {t("filters.branch")}
+                  <select
+                    value={sessionFilters.branchId}
+                    onChange={(event) =>
+                      setSessionFilters((current) => ({
+                        ...current,
+                        branchId: event.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+                  >
+                    <option value="">{t("filters.allBranches")}</option>
+                    {branches.map((branch) => (
+                      <option key={branch._id} value={branch._id}>
+                        {branch.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={
+                      !sessionFilters.employeeName &&
+                      !sessionFilters.status &&
+                      !sessionFilters.branchId
+                    }
+                    onClick={() =>
+                      setSessionFilters({
+                        employeeName: "",
+                        status: "",
+                        branchId: "",
+                      })
+                    }
+                  >
+                    {t("actions.clearFilters")}
+                  </Button>
+                </div>
+              </div>
+              <EmployeeSessionsList sessions={filteredSessions} />
+            </>
+          )}
+        </section>
+      )}
 
       {isAdmin && activeSection === "employees" && (
         <section
@@ -675,21 +922,13 @@ export function EmployeesManagement() {
         </section>
       )}
 
-      {isAdmin && activeSection === "sessions" && (
+      {isAdmin && activeSection === "salesStatistics" && (
         <section
-          id="employees-panel-sessions"
+          id="employees-panel-salesStatistics"
           role="tabpanel"
-          aria-labelledby="employees-tab-sessions"
-          className="space-y-4"
+          aria-labelledby="employees-tab-salesStatistics"
         >
-          <header>
-            <h2 className="type-section-title">{t("sessions.title")}</h2>
-            <p className="type-secondary mt-2">{t("sessions.description")}</p>
-          </header>
-          <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-            {t("sessions.routeUnavailable")}
-          </p>
-          <EmployeeSessionsList sessions={emptySessions} />
+          <SalesEntityStatisticsPanel scope="employees" />
         </section>
       )}
 
@@ -711,6 +950,7 @@ export function EmployeesManagement() {
                 {sessionHistoryFeedback}
               </p>
             )}
+
             {sessionHistoryError && (
               <div className="flex flex-wrap items-center gap-3">
                 <p role="alert" className="text-sm text-destructive">
@@ -734,11 +974,106 @@ export function EmployeesManagement() {
                 </p>
               </Card>
             ) : sessionHistoryState === "error" ? null : (
-              <EmployeeSessionHistoryList
-                history={sessionHistory}
-                onEdit={openSessionEditor}
-                onDelete={setDeletingSession}
-              />
+              <>
+                <div className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2 lg:grid-cols-5">
+                  <label className="grid gap-2 text-sm font-medium">
+                    {t("filters.employeeName")}
+                    <select
+                      value={sessionHistoryFilters.employeeName}
+                      onChange={(event) =>
+                        setSessionHistoryFilters((current) => ({
+                          ...current,
+                          employeeName: event.target.value,
+                        }))
+                      }
+                      className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+                    >
+                      <option value="">{t("filters.allEmployees")}</option>
+                      {sessionHistoryEmployeeNames.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="grid gap-2 text-sm font-medium">
+                    {t("sessionHistory.filters.dateFrom")}
+                    <Input
+                      type="date"
+                      value={sessionHistoryFilters.dateFrom}
+                      max={sessionHistoryFilters.dateTo || undefined}
+                      onChange={(event) =>
+                        setSessionHistoryFilters((current) => ({
+                          ...current,
+                          dateFrom: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm font-medium">
+                    {t("sessionHistory.filters.dateTo")}
+                    <Input
+                      type="date"
+                      value={sessionHistoryFilters.dateTo}
+                      min={sessionHistoryFilters.dateFrom || undefined}
+                      onChange={(event) =>
+                        setSessionHistoryFilters((current) => ({
+                          ...current,
+                          dateTo: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm font-medium">
+                    {t("filters.branch")}
+                    <select
+                      value={sessionHistoryFilters.branchId}
+                      onChange={(event) =>
+                        setSessionHistoryFilters((current) => ({
+                          ...current,
+                          branchId: event.target.value,
+                        }))
+                      }
+                      className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+                    >
+                      <option value="">{t("filters.allBranches")}</option>
+                      {branches.map((branch) => (
+                        <option key={branch._id} value={branch._id}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      disabled={
+                        !sessionHistoryFilters.employeeName &&
+                        !sessionHistoryFilters.branchId &&
+                        !sessionHistoryFilters.dateFrom &&
+                        !sessionHistoryFilters.dateTo
+                      }
+                      onClick={() =>
+                        setSessionHistoryFilters({
+                          employeeName: "",
+                          branchId: "",
+                          dateFrom: "",
+                          dateTo: "",
+                        })
+                      }
+                    >
+                      {t("actions.clearFilters")}
+                    </Button>
+                  </div>
+                </div>
+                <EmployeeSessionHistoryList
+                  history={filteredSessionHistory}
+                  onEdit={openSessionEditor}
+                  onDelete={setDeletingSession}
+                />
+              </>
             )}
             <Sheet
               open={editingSession !== null}
@@ -752,7 +1087,11 @@ export function EmployeesManagement() {
                     <SheetTitle>{t("sessionHistory.editTitle")}</SheetTitle>
                     <SheetDescription>
                       {t("sessionHistory.editDescription", {
-                        name: editingSession?.employeeName.name ?? "",
+                        name: editingSession
+                          ? getEmployeeSessionHistoryEmployeeName(
+                              editingSession.employeeId,
+                            )
+                          : "",
                       })}
                     </SheetDescription>
                   </SheetHeader>
@@ -806,7 +1145,11 @@ export function EmployeesManagement() {
                   <SheetTitle>{t("sessionHistory.deleteTitle")}</SheetTitle>
                   <SheetDescription>
                     {t("sessionHistory.deleteDescription", {
-                      name: deletingSession?.employeeName.name ?? "",
+                      name: deletingSession
+                        ? getEmployeeSessionHistoryEmployeeName(
+                            deletingSession.employeeId,
+                          )
+                        : "",
                     })}
                   </SheetDescription>
                 </SheetHeader>
@@ -838,7 +1181,17 @@ export function EmployeesManagement() {
         </section>
       )}
 
-      {activeSection === "ownSession" && (
+      {isAdmin && activeSection === "workingHours" && (
+        <section
+          id="employees-panel-workingHours"
+          role="tabpanel"
+          aria-labelledby="employees-tab-workingHours"
+        >
+          <EmployeeWorkingHoursPanel />
+        </section>
+      )}
+
+      {!isAdmin && activeSection === "ownSession" && (
         <section
           id="employees-panel-ownSession"
           role="tabpanel"

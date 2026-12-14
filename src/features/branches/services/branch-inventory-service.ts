@@ -43,6 +43,7 @@ function mapRecord(record: BranchInventoryApiRecord): BranchInventoryRecord {
   return {
     _id: record._id,
     productId: record.productId,
+    ...(record.branchId ? { branchId: record.branchId } : {}),
     branchQuantity: record.branchQuantity,
     ...(record.status ? { status: record.status } : {}),
   }
@@ -77,12 +78,12 @@ export async function listBranchInventory(
   params: {
     page: number
     limit: number
-    branchId: string
+    branchId?: string
     status?: BranchStockStatus
   },
 ): Promise<BranchInventoryPage> {
-  const branchId = params.branchId.trim()
-  if (!branchId || branchId === 'admin') {
+  const branchId = params.branchId?.trim()
+  if (branchId === 'admin') {
     throw new Error('Branch inventory requires a real branch ID.')
   }
 
@@ -93,7 +94,7 @@ export async function listBranchInventory(
       params: {
         page: params.page,
         limit: params.limit,
-        branchId,
+        ...(branchId ? { branchId } : {}),
         ...(params.status ? { status: params.status } : {}),
       },
     },
@@ -111,6 +112,7 @@ export async function listBranchInventory(
 export async function searchBranchInventoryBySerialNumber(
   token: string,
   serialNumber: string,
+  branchId?: string,
 ): Promise<BranchInventoryRecord | null> {
   const response = await apiClient.get<
     | BranchInventoryApiRecord
@@ -118,7 +120,7 @@ export async function searchBranchInventoryBySerialNumber(
     | { branchInventory?: BranchInventoryApiRecord }
   >('/branch/inventory/search', {
     token,
-    params: { serialNumber },
+    params: { serialNumber, ...(branchId ? { branchId } : {}) },
   })
 
   if ('branchInventory' in response && response.branchInventory) {
@@ -161,33 +163,26 @@ export async function getBranchInventoryItem(
 
 export async function updateBranchInventoryItem(
   token: string,
-  id: string,
+  recordId: string,
+  branchId: string,
   branchQuantity: number,
 ): Promise<{ message: string }> {
-  const [branchId, productId] = id.split(':')
-  const path =
-    branchId && productId
-      ? `/branch/${branchId}/invnetory/${productId}`
-      : `/branch/inventory/${id}`
-
   return apiClient.patch<{ message: string }>(
-    path,
+    `/branch/invnetory/${encodeURIComponent(recordId)}`,
     { productQuantity: branchQuantity },
-    { token },
+    { token, params: { branchId } },
   )
 }
 
 export async function deleteBranchInventoryItem(
   token: string,
-  id: string,
+  recordId: string,
+  branchId: string,
 ): Promise<{ message: string }> {
-  const [branchId, productId] = id.split(':')
-  const path =
-    branchId && productId
-      ? `/branch/${branchId}/invnetory/${productId}`
-      : `/branch/inventory/${id}`
-
-  return apiClient.del<{ message: string }>(path, {
+  return apiClient.del<{ message: string }>(
+    `/branch/${encodeURIComponent(branchId)}/invnetory/${encodeURIComponent(recordId)}`,
+    {
     token,
-  })
+    },
+  )
 }

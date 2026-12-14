@@ -1,11 +1,13 @@
 "use client";
 
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusBadge } from "@/components/ui/list-value-badge";
+import { formatNumber } from "@/lib/format";
 import {
   Sheet,
   SheetContent,
@@ -23,7 +25,6 @@ import {
 import {
   addInventoryStock,
   deleteInventoryStockAssignment,
-  getAllInventoryStocks,
   listInventoryStocks,
   updateInventoryStockAssignment,
 } from "../services/inventory-stock-service";
@@ -40,18 +41,20 @@ import {
   type StockStatus,
 } from "../types/stock";
 
-const pageSize = 10;
+const pageSize = 50;
 
 export function InventoryStockManagement() {
   const t = useTranslations("inventory");
   const locale = useLocale();
   const router = useRouter();
-  const { token, logout } = useAuth();
+  const { token } = useAuth();
   const [inventories, setInventories] = useState<InventoryRecord[]>([]);
-  const [selectedInventoryId, setSelectedInventoryId] = useState("");
+  const [inventoryFilterId, setInventoryFilterId] = useState("");
+  const [isLoadingInventories, setIsLoadingInventories] = useState(true);
   const [inventoryLoadError, setInventoryLoadError] = useState(false);
+  const [inventoryRetryKey, setInventoryRetryKey] = useState(0);
   const [status, setStatus] = useState<StockStatus | "all">("all");
-  const [query, setQuery] = useState("");
+  const [selectedStockId, setSelectedStockId] = useState("");
   const [items, setItems] = useState<InventoryStockRecord[]>([]);
   const [page, setPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
@@ -63,7 +66,7 @@ export function InventoryStockManagement() {
   const [addOpen, setAddOpen] = useState(false);
   const [availableStocks, setAvailableStocks] = useState<StockRecord[]>([]);
   const [isLoadingAvailableStocks, setIsLoadingAvailableStocks] =
-    useState(false);
+    useState(true);
   const [availableStocksError, setAvailableStocksError] = useState(false);
   const [availableStocksRetryKey, setAvailableStocksRetryKey] = useState(0);
   const [editing, setEditing] = useState<InventoryStockRecord | null>(null);
@@ -78,11 +81,10 @@ export function InventoryStockManagement() {
           : fallback,
       );
       if (error instanceof ApiClientError && error.status === 401) {
-        logout();
-        router.replace("/login");
+        router.replace("/access-denied");
       }
     },
-    [logout, router, t],
+    [router, t],
   );
 
   useEffect(() => {
@@ -95,22 +97,24 @@ export function InventoryStockManagement() {
       .then((result) => {
         if (active) {
           setInventories(result);
-          setInventoryLoadError(false);
         }
       })
       .catch((error: unknown) => {
         if (!active) return;
         setInventoryLoadError(true);
         handleError(error, t("sections.inventoryStocks.feedback.inventoriesError"));
+      })
+      .finally(() => {
+        if (active) setIsLoadingInventories(false);
       });
 
     return () => {
       active = false;
     };
-  }, [handleError, t, token]);
+  }, [handleError, inventoryRetryKey, t, token]);
 
   useEffect(() => {
-    if (!addOpen || !token) return;
+    if (!token) return;
 
     let active = true;
     void listAllInStockInventory(token)
@@ -135,10 +139,10 @@ export function InventoryStockManagement() {
     return () => {
       active = false;
     };
-  }, [addOpen, availableStocksRetryKey, handleError, t, token]);
+  }, [availableStocksRetryKey, handleError, t, token]);
 
   useEffect(() => {
-    if (!token || !selectedInventoryId) {
+    if (!token) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setItems([]);
       setTotalItems(0);
@@ -151,41 +155,20 @@ export function InventoryStockManagement() {
     const timer = window.setTimeout(() => {
       setIsLoading(true);
       setLoadError(false);
-      const request = query.trim()
-        ? getAllInventoryStocks(
-            token,
-            selectedInventoryId,
-            status === "all" ? undefined : status,
-          )
-        : listInventoryStocks(token, selectedInventoryId, {
-            page,
-            limit: pageSize,
-            ...(status !== "all" ? { status } : {}),
-          });
-
-      void request
+      void listInventoryStocks(token, {
+        page,
+        limit: pageSize,
+        ...(inventoryFilterId ? { inventoryId: inventoryFilterId } : {}),
+        ...(status !== "all" ? { status } : {}),
+        ...(selectedStockId ? { stockId: selectedStockId } : {}),
+      })
         .then((result) => {
           if (!active) return;
-          if (Array.isArray(result)) {
-            const normalizedQuery = query.trim().toLocaleLowerCase();
-            const matches = result.filter((item) =>
-              (item.serialNumber ?? "")
-                .toLocaleLowerCase()
-                .includes(normalizedQuery),
-            );
-            setItems(matches);
-            setTotalItems(matches.length);
-            setTotalPages(Math.ceil(matches.length / pageSize));
-            if (page > Math.max(1, Math.ceil(matches.length / pageSize))) {
-              setPage(Math.max(1, Math.ceil(matches.length / pageSize)));
-            }
-          } else {
-            setItems(result.items);
-            setTotalItems(result.totalItems);
-            setTotalPages(result.totalPages);
-            if (page > Math.max(1, result.totalPages)) {
-              setPage(Math.max(1, result.totalPages));
-            }
+          setItems(result.items);
+          setTotalItems(result.totalItems);
+          setTotalPages(result.totalPages);
+          if (page > Math.max(1, result.totalPages)) {
+            setPage(Math.max(1, result.totalPages));
           }
         })
         .catch((error: unknown) => {
@@ -196,7 +179,7 @@ export function InventoryStockManagement() {
         .finally(() => {
           if (active) setIsLoading(false);
         });
-    }, query.trim() ? 300 : 0);
+    }, 0);
 
     return () => {
       active = false;
@@ -204,42 +187,36 @@ export function InventoryStockManagement() {
     };
   }, [
     handleError,
+    inventoryFilterId,
     page,
-    query,
     reloadKey,
-    selectedInventoryId,
+    selectedStockId,
     status,
     t,
     token,
   ]);
 
-  const visibleItems = useMemo(
-    () =>
-      query.trim()
-        ? items.slice((page - 1) * pageSize, page * pageSize)
-        : items,
-    [items, page, query],
-  );
-  const displayedInventory = inventories.find(
-    (inventory) => inventory._id === selectedInventoryId,
-  );
-  const shownCount = query.trim() ? items.length : totalItems;
+  const visibleItems = items;
+  const shownCount = totalItems;
 
   async function saveAssignment(values: {
     stockId: string;
+    inventoryId: string;
     quantity: number;
   }): Promise<boolean> {
-    if (!token || !selectedInventoryId) return false;
+    if (!token || !values.inventoryId) return false;
     try {
       setIsSaving(true);
-      await addInventoryStock(
-        token,
-        selectedInventoryId,
-        values.stockId,
-        values.quantity,
-      );
+      await addInventoryStock(token, {
+        stockId: values.stockId,
+        inventoryId: values.inventoryId,
+        quantity: values.quantity,
+      });
       setFeedback(t("sections.inventoryStocks.feedback.created"));
       setAddOpen(false);
+      setIsLoadingAvailableStocks(true);
+      setAvailableStocksError(false);
+      setAvailableStocksRetryKey((current) => current + 1);
       setPage(1);
       setReloadKey((current) => current + 1);
       return true;
@@ -252,12 +229,11 @@ export function InventoryStockManagement() {
   }
 
   async function saveStatus(nextStatus: StockStatus): Promise<boolean> {
-    if (!token || !selectedInventoryId || !editing) return false;
+    if (!token || !editing) return false;
     try {
       setIsSaving(true);
       await updateInventoryStockAssignment(
         token,
-        selectedInventoryId,
         editing._id,
         nextStatus,
       );
@@ -274,11 +250,10 @@ export function InventoryStockManagement() {
   }
 
   async function removeAssignment() {
-    if (!token || !selectedInventoryId || !deleting) return;
+    if (!token || !deleting) return;
     try {
       await deleteInventoryStockAssignment(
         token,
-        selectedInventoryId,
         deleting._id,
       );
       setFeedback(t("sections.inventoryStocks.feedback.deleted"));
@@ -310,12 +285,8 @@ export function InventoryStockManagement() {
           type="button"
           onClick={() => {
             setFeedback("");
-            setAvailableStocks([]);
-            setAvailableStocksError(false);
-            setIsLoadingAvailableStocks(true);
             setAddOpen(true);
           }}
-          disabled={!selectedInventoryId}
           className="w-full sm:w-auto"
         >
           <Plus aria-hidden="true" />
@@ -329,18 +300,18 @@ export function InventoryStockManagement() {
             {t("sections.inventoryStocks.filter.inventory")}
           </span>
           <select
-            value={selectedInventoryId}
+            value={inventoryFilterId}
             onChange={(event) => {
-              setSelectedInventoryId(event.currentTarget.value);
+              setInventoryFilterId(event.currentTarget.value);
               setPage(1);
-              setQuery("");
+              setSelectedStockId("");
               setFeedback("");
             }}
             aria-label={t("sections.inventoryStocks.filter.inventory")}
             className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
           >
             <option value="">
-              {t("sections.inventoryStocks.filter.selectInventory")}
+              {t("sections.inventoryStocks.filter.allInventories")}
             </option>
             {inventories.map((inventory) => (
               <option key={inventory._id} value={inventory._id}>
@@ -349,25 +320,35 @@ export function InventoryStockManagement() {
             ))}
           </select>
         </label>
-        <label className="relative block w-full sm:max-w-sm sm:flex-1">
-          <span className="sr-only">
-            {t("sections.inventoryStocks.search.label")}
+        <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 sm:w-auto sm:min-w-56">
+          <span className="shrink-0 text-sm text-muted-foreground">
+            {t("sections.inventoryStocks.filter.stock")}
           </span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            value={query}
+          <select
+            value={selectedStockId}
             onChange={(event) => {
-              setQuery(event.currentTarget.value);
+              setSelectedStockId(event.currentTarget.value);
               setPage(1);
             }}
-            placeholder={t("sections.inventoryStocks.search.placeholder")}
-            className="ps-9"
-            disabled={!selectedInventoryId}
-          />
+            aria-label={t("sections.inventoryStocks.filter.stock")}
+            className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
+            disabled={isLoadingAvailableStocks || availableStocksError}
+          >
+            <option value="">
+              {isLoadingAvailableStocks
+                ? t("sections.inventoryStocks.filter.loadingStocks")
+                : t("sections.inventoryStocks.filter.allStocks")}
+            </option>
+            {availableStocks.map((stock) => (
+              <option key={stock._id} value={stock._id}>
+                {stock.product_id?.serialNumber ??
+                  t("sections.inventoryStocks.table.notAvailable")}
+                {" — "}
+                {stock.product_id?.productName ??
+                  t("sections.inventoryStocks.table.notAvailable")}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 sm:w-auto sm:min-w-48">
           <span className="shrink-0 text-sm text-muted-foreground">
@@ -385,7 +366,6 @@ export function InventoryStockManagement() {
             }}
             aria-label={t("filter.status")}
             className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
-            disabled={!selectedInventoryId}
           >
             <option value="all">{t("filter.allStatuses")}</option>
             {stockStatusValues.map((stockStatus) => (
@@ -395,22 +375,32 @@ export function InventoryStockManagement() {
             ))}
           </select>
         </label>
+        {availableStocksError && (
+          <div className="flex items-center gap-2">
+            <p role="alert" className="text-sm text-destructive">
+              {t("sections.inventoryStocks.feedback.availableStocksError")}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setAvailableStocksError(false);
+                setIsLoadingAvailableStocks(true);
+                setAvailableStocksRetryKey((current) => current + 1);
+              }}
+            >
+              {t("actions.retry")}
+            </Button>
+          </div>
+        )}
         {inventoryLoadError && (
           <Button
             type="button"
             variant="outline"
             onClick={() => {
-              if (!token) return;
-              setInventoryLoadError(false);
-              void listAllInventories(token)
-                .then(setInventories)
-                .catch((error: unknown) => {
-                  setInventoryLoadError(true);
-                  handleError(
-                    error,
-                    t("sections.inventoryStocks.feedback.inventoriesError"),
-                  );
-                });
+              setIsLoadingInventories(true);
+              setInventoryRetryKey((current) => current + 1);
             }}
           >
             {t("actions.retry")}
@@ -431,16 +421,7 @@ export function InventoryStockManagement() {
         </p>
       )}
 
-      {!selectedInventoryId ? (
-        <Card className="p-8 text-center">
-          <h3 className="font-medium">
-            {t("sections.inventoryStocks.empty.selectTitle")}
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("sections.inventoryStocks.empty.selectDescription")}
-          </p>
-        </Card>
-      ) : isLoading ? (
+      {isLoading ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t("sections.inventoryStocks.feedback.loading")}
         </p>
@@ -457,13 +438,12 @@ export function InventoryStockManagement() {
           <div className="border-b border-border p-4 text-sm text-muted-foreground">
             {t("sections.inventoryStocks.resultsCount", {
               count: shownCount,
-              inventory: displayedInventory?.name ?? "",
             })}
           </div>
           {visibleItems.length > 0 ? (
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[42rem] text-start text-sm">
+                <table className="w-full min-w-[52rem] text-start text-sm">
                   <thead className="bg-muted/40">
                     <tr className="border-b border-border">
                       <th scope="col" className="px-4 py-3 text-start font-medium">
@@ -471,6 +451,9 @@ export function InventoryStockManagement() {
                       </th>
                       <th scope="col" className="px-4 py-3 text-start font-medium">
                         {t("table.serialNumber")}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start font-medium">
+                        {t("sections.inventoryStocks.table.inventory")}
                       </th>
                       <th
                         scope="col"
@@ -506,12 +489,21 @@ export function InventoryStockManagement() {
                           {item.serialNumber ??
                             t("sections.inventoryStocks.table.notAvailable")}
                         </td>
+                        <td className="px-4 py-3">
+                          {item.inventoryName ??
+                            inventories.find(
+                              (inventory) => inventory._id === item.inventoryId,
+                            )?.name ??
+                            t("sections.inventoryStocks.table.notAvailable")}
+                        </td>
                         <td dir="ltr" data-column-align="center" className="px-4 py-3 tabular-nums">
                           {item.quantity ??
                             t("sections.inventoryStocks.table.notAvailable")}
                         </td>
                         <td data-column-align="center" className="px-4 py-3">
-                          {t(`status.${item.status}`)}
+                          <StatusBadge status={item.status}>
+                            {t(`status.${item.status}`)}
+                          </StatusBadge>
                         </td>
                         <td data-column-align="actions" className="px-3 py-2">
                           <div className="flex justify-end gap-1">
@@ -553,12 +545,12 @@ export function InventoryStockManagement() {
           ) : (
             <div className="p-8 text-center">
               <h3 className="font-medium">
-                {query.trim() || status !== "all"
+                {inventoryFilterId || selectedStockId || status !== "all"
                   ? t("sections.inventoryStocks.empty.noMatchesTitle")
                   : t("sections.inventoryStocks.empty.noRecordsTitle")}
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                {query.trim() || status !== "all"
+                {inventoryFilterId || selectedStockId || status !== "all"
                   ? t("sections.inventoryStocks.empty.noMatchesDescription")
                   : t("sections.inventoryStocks.empty.noRecordsDescription")}
               </p>
@@ -599,6 +591,15 @@ export function InventoryStockManagement() {
         mode={editing ? "edit" : "add"}
         open={addOpen || Boolean(editing)}
         assignment={editing}
+        inventories={inventories}
+        defaultInventoryId={inventoryFilterId}
+        isLoadingInventories={isLoadingInventories}
+        inventoryLoadError={inventoryLoadError}
+        onRetryInventories={() => {
+          setInventoryLoadError(false);
+          setIsLoadingInventories(true);
+          setInventoryRetryKey((current) => current + 1);
+        }}
         isSaving={isSaving}
         availableStocks={availableStocks}
         isLoadingAvailableStocks={isLoadingAvailableStocks}
@@ -612,10 +613,6 @@ export function InventoryStockManagement() {
           if (!open) {
             setAddOpen(false);
             setEditing(null);
-          } else if (!editing) {
-            setAvailableStocks([]);
-            setAvailableStocksError(false);
-            setIsLoadingAvailableStocks(true);
           }
         }}
         onAdd={saveAssignment}
@@ -653,6 +650,11 @@ function InventoryStockEditorSheet({
   mode,
   open,
   assignment,
+  inventories,
+  defaultInventoryId,
+  isLoadingInventories,
+  inventoryLoadError,
+  onRetryInventories,
   isSaving,
   availableStocks,
   isLoadingAvailableStocks,
@@ -665,23 +667,34 @@ function InventoryStockEditorSheet({
   mode: "add" | "edit";
   open: boolean;
   assignment: InventoryStockRecord | null;
+  inventories: InventoryRecord[];
+  defaultInventoryId: string;
+  isLoadingInventories: boolean;
+  inventoryLoadError: boolean;
+  onRetryInventories: () => void;
   isSaving: boolean;
   availableStocks: StockRecord[];
   isLoadingAvailableStocks: boolean;
   availableStocksError: boolean;
   onRetryAvailableStocks: () => void;
   onOpenChange: (open: boolean) => void;
-  onAdd: (values: { stockId: string; quantity: number }) => Promise<boolean>;
+  onAdd: (values: {
+    stockId: string;
+    inventoryId: string;
+    quantity: number;
+  }) => Promise<boolean>;
   onUpdate: (status: StockStatus) => Promise<boolean>;
 }) {
   const t = useTranslations("inventory");
   const locale = useLocale();
+  const [inventoryId, setInventoryId] = useState(defaultInventoryId);
   const [stockId, setStockId] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [status, setStatus] = useState<StockStatus>(
     assignment?.status ?? "in-stock",
   );
   const [hasError, setHasError] = useState(false);
+  const selectedStock = availableStocks.find((stock) => stock._id === stockId);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -690,12 +703,17 @@ function InventoryStockEditorSheet({
       return;
     }
     const parsedQuantity = Number(quantity);
-    if (!stockId || !Number.isInteger(parsedQuantity) || parsedQuantity < 0) {
+    if (
+      !inventoryId ||
+      !stockId ||
+      !Number.isInteger(parsedQuantity) ||
+      parsedQuantity < 0
+    ) {
       setHasError(true);
       return;
     }
     setHasError(false);
-    if (await onAdd({ stockId, quantity: parsedQuantity })) {
+    if (await onAdd({ inventoryId, stockId, quantity: parsedQuantity })) {
       onOpenChange(false);
     }
   }
@@ -720,6 +738,60 @@ function InventoryStockEditorSheet({
           <div className="space-y-4 p-6">
             {mode === "add" ? (
               <>
+                <div className="space-y-2">
+                  <label htmlFor="inventory-stock-inventory" className="text-sm font-medium">
+                    {t("sections.inventoryStocks.filter.inventory")}
+                  </label>
+                  <select
+                    id="inventory-stock-inventory"
+                    value={inventoryId}
+                    onChange={(event) => {
+                      setInventoryId(event.currentTarget.value);
+                      setHasError(false);
+                    }}
+                    disabled={isLoadingInventories || inventories.length === 0}
+                    aria-required="true"
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">
+                      {isLoadingInventories
+                        ? t("sections.inventoryStocks.form.loadingInventories")
+                        : t("sections.inventoryStocks.filter.selectInventory")}
+                    </option>
+                    {inventories.map((inventory) => (
+                      <option key={inventory._id} value={inventory._id}>
+                        {inventory.name}
+                      </option>
+                    ))}
+                  </select>
+                  {inventoryLoadError && (
+                    <div className="flex items-center justify-between gap-3">
+                      <p role="alert" className="text-sm text-destructive">
+                        {t("sections.inventoryStocks.feedback.inventoriesError")}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={onRetryInventories}
+                      >
+                        {t("actions.retry")}
+                      </Button>
+                    </div>
+                  )}
+                  {!isLoadingInventories &&
+                    !inventoryLoadError &&
+                    inventories.length === 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        {t("sections.inventoryStocks.form.noInventoriesAvailable")}
+                      </p>
+                    )}
+                  {hasError && !inventoryId && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {t("sections.inventoryStocks.form.selectInventoryRequired")}
+                    </p>
+                  )}
+                </div>
                 <div className="space-y-2">
                   <label htmlFor="inventory-stock-choice" className="text-sm font-medium">
                     {t("sections.inventoryStocks.form.stock")}
@@ -783,6 +855,19 @@ function InventoryStockEditorSheet({
                     </p>
                   )}
                 </div>
+                {selectedStock && (
+                  <section
+                  aria-live="polite"
+                  className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm"
+                  >
+                  {t("sections.inventoryStocks.form.availableQuantity", {
+                    quantity: formatNumber(
+                      selectedStock.total_quantity,
+                      locale,
+                    ),
+                  })}
+                  </section>
+                )}
                 <div className="space-y-2">
                   <label htmlFor="inventory-stock-quantity" className="text-sm font-medium">
                     {t("sections.inventoryStocks.form.quantity")}
@@ -840,7 +925,11 @@ function InventoryStockEditorSheet({
               disabled={
                 isSaving ||
                 (mode === "add" &&
-                  (isLoadingAvailableStocks || availableStocks.length === 0))
+                  (isLoadingInventories ||
+                    inventoryLoadError ||
+                    inventories.length === 0 ||
+                    isLoadingAvailableStocks ||
+                    availableStocks.length === 0))
               }
             >
               {mode === "edit"

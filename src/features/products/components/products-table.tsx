@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CategoryBadge } from "@/components/ui/list-value-badge";
 import type { ProductType } from "@/features/product-types/types/product-type";
 import type { ProductDetail, ProductPage } from "../types/product";
 
@@ -179,7 +180,9 @@ export function ProductsTable({
                       {product.serialNumber}
                     </td>
                     <td className="px-5 py-4 text-muted-foreground">
-                      {product.productType?.name ?? t("unknownProductType")}
+                      <CategoryBadge>
+                        {product.productType?.name ?? t("unknownProductType")}
+                      </CategoryBadge>
                     </td>
                     <td data-column-align="actions" className="px-4 py-3">{actions(product)}</td>
                   </tr>
@@ -213,7 +216,9 @@ export function ProductsTable({
                       {t("table.productType")}
                     </dt>
                     <dd className="text-end">
-                      {product.productType?.name ?? t("unknownProductType")}
+                      <CategoryBadge>
+                        {product.productType?.name ?? t("unknownProductType")}
+                      </CategoryBadge>
                     </dd>
                   </div>
                 </dl>
@@ -237,7 +242,7 @@ export function ProductsTable({
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
-                  {[5, 10, 20].map((pageSize) => (
+                  {[50].map((pageSize) => (
                     <option key={pageSize} value={pageSize}>
                       {pageSize}
                     </option>
