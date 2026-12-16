@@ -74,9 +74,10 @@ function mapTransferRecord(
       ? record.stockId
       : record.stockId?._id ?? ''
   const populatedProduct =
-    typeof record.stockId === 'string'
+    !record.stockId || typeof record.stockId === 'string'
       ? undefined
       : 'productId' in record.stockId &&
+          record.stockId.productId &&
           typeof record.stockId.productId === 'object'
         ? record.stockId.productId
         : record.stockId
@@ -95,7 +96,11 @@ function mapTransferRecord(
     target: { name: getPartyName(record.target) },
     targetType: record.targetType,
     stockId: stock
-      ? { _id: '_id' in stock ? stock._id : stockId, ...stock }
+      ? {
+          _id: ('_id' in stock ? stock._id : undefined) ?? stockId,
+          productName: stock.productName,
+          serialNumber: stock.serialNumber,
+        }
       : { _id: stockId },
     quantity: record.quantity,
     createdAt: record.createdAt,
