@@ -3,7 +3,7 @@
 import { Eye, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import type { ProductDetail } from "@/features/products/types/product";
 import type { SupplierListItem } from "@/features/suppliers/types/supplier";
@@ -185,7 +185,61 @@ export function StockHistoryTable({
 
       {history.totalItems > 0 ? (
         <>
-          <div className="grid gap-3 p-4">
+          <CardContent className="hidden overflow-x-auto p-0 xl:block">
+            <table className="w-full min-w-[1040px] table-fixed text-start text-sm">
+              <thead className="bg-muted/40">
+                <tr className="border-b border-border">
+                  <th scope="col" className="w-[18%] px-5 py-3.5 text-start font-medium">
+                    {t("table.product")}
+                  </th>
+                  <th scope="col" className="w-[14%] px-4 py-3.5 text-start font-medium">
+                    {t("table.supplier")}
+                  </th>
+                  <th scope="col" className="w-[14%] px-4 py-3.5 text-start font-medium">
+                    {t("table.date")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="w-[8%] px-3 py-3.5 font-medium">
+                    {t("table.quantity")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="w-[12%] px-3 py-3.5 font-medium">
+                    {t("table.batchSellingPrice")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="w-[12%] px-3 py-3.5 font-medium">
+                    {t("table.batchPurchasePrice")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="w-[12%] px-3 py-3.5 font-medium">
+                    {t("table.batchWholesalePrice")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="w-[8%] px-3 py-3.5 font-medium">
+                    {t("table.profitMargin")}
+                  </th>
+                  <th scope="col" data-column-align="actions" className="w-[10%] px-4 py-3.5 font-medium">
+                    {t("table.actions")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {history.items.map((record) => (
+                  <tr key={record._id} className="transition-colors hover:bg-muted/30">
+                    <th scope="row" className="px-5 py-4 text-start font-medium">
+                      <span className="block break-words">{record.productId?.productName ?? t("details.notAvailable")}</span>
+                    </th>
+                    <td className="px-4 py-4 text-muted-foreground">
+                      <span className="block break-words">{record.supplierId?.name ?? t("details.notAvailable")}</span>
+                    </td>
+                    <td className="px-4 py-4 text-muted-foreground">{displayDate(record.timestamp)}</td>
+                    <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatNumber(record.quantity, locale)}</td>
+                    <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatCurrency(record.batch_selling_price, locale)}</td>
+                    <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatCurrency(record.batch_purchase_price, locale)}</td>
+                    <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatCurrency(record.batch_wholesale_price, locale)}</td>
+                    <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatNumber(record.profit_margin, locale)}</td>
+                    <td data-column-align="actions" className="px-4 py-3">{viewAction(record)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+          <div className="grid gap-3 p-4 xl:hidden">
             {history.items.map((record) => (
               <article
                 key={record._id}

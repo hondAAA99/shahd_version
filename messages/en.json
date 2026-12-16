@@ -2853,6 +2853,8 @@
         "target": "Target",
         "targetType": "Target type",
         "stock": "Stock",
+        "product": "Product name",
+        "serialNumber": "Serial number",
         "quantity": "Quantity",
         "timestamp": "Transfer date"
       },

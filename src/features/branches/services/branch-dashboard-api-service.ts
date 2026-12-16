@@ -24,6 +24,14 @@ export type BranchTransferApiRecord = {
     | string
     | {
         _id: string;
+        productId?:
+          | string
+          | {
+              _id?: string;
+              productName?: string;
+              serialNumber?: string;
+            }
+          | null;
         productName?: string;
         serialNumber?: string;
       }
@@ -88,9 +96,7 @@ export type SupplyHistoryApiRecord = Omit<
   BranchSupplyHistoryRecord,
   "branchId"
 > & {
-  branchId:
-    | string
-    | { _id?: string; name?: string };
+  branchId: string | { _id?: string; name?: string };
 };
 
 export async function listBranchSuppliesHistory(

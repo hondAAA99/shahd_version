@@ -73,13 +73,18 @@ function mapTransferRecord(
     typeof record.stockId === 'string'
       ? record.stockId
       : record.stockId?._id ?? ''
-  const stock =
+  const populatedProduct =
     typeof record.stockId === 'string'
-      ? stocks.find(
-          item =>
-            item._id === stockId || item.productId?._id === stockId,
-        )?.productId
-      : record.stockId ?? undefined
+      ? undefined
+      : 'productId' in record.stockId &&
+          typeof record.stockId.productId === 'object'
+        ? record.stockId.productId
+        : record.stockId
+  const stock = stocks.find(item => item._id === stockId)?.productId ??
+    populatedProduct ??
+    (typeof record.stockId === 'string'
+      ? stocks.find(item => item.productId?._id === stockId)?.productId
+      : undefined)
   const stockProductId =
     stocks.find(item => item._id === stockId)?.productId?._id ??
     (typeof record.stockId === 'string' ? stockId : undefined)
@@ -89,7 +94,9 @@ function mapTransferRecord(
     source: { name: getPartyName(record.source) },
     target: { name: getPartyName(record.target) },
     targetType: record.targetType,
-    stockId: stock ?? { _id: stockId },
+    stockId: stock
+      ? { _id: '_id' in stock ? stock._id : stockId, ...stock }
+      : { _id: stockId },
     quantity: record.quantity,
     createdAt: record.createdAt,
     stockProductId,
@@ -117,6 +124,17 @@ async function listAllBranchInventory(
   }
 
   return records
+}
+
+async function listInventoryForBranches(
+  token: string,
+  branches: Branch[],
+): Promise<BranchInventoryRecord[]> {
+  const inventories = await Promise.all(
+    branches.map(branch => listAllBranchInventory(token, branch._id)),
+  )
+
+  return inventories.flat()
 }
 
 export function BranchStockTransferHistory({
@@ -187,13 +205,13 @@ export function BranchStockTransferHistory({
       setIsLoadingOptions(true)
       setOptionsError('')
       setStocks([])
-      const [nextBranches, nextInventories, nextStocks] = await Promise.all([
+      const [nextBranches, nextInventories] = await Promise.all([
         listBranchesFromApi(token),
         listAllInventories(token),
-        sourceBranchId
-          ? listAllBranchInventory(token, sourceBranchId)
-          : Promise.resolve([]),
       ])
+      const nextStocks = sourceBranchId
+        ? await listAllBranchInventory(token, sourceBranchId)
+        : await listInventoryForBranches(token, nextBranches)
       setBranches(nextBranches)
       setInventories(nextInventories)
       setStocks(nextStocks)
@@ -563,13 +581,14 @@ export function BranchStockTransferHistory({
         {pageRecords.length > 0 ? (
           <>
             <CardContent className='hidden overflow-x-auto p-0 md:block'>
-              <table className='w-full min-w-[920px] text-start text-sm'>
+              <table className='w-full min-w-[1040px] text-start text-sm'>
                 <thead className='bg-muted/40'>
                   <tr className='border-b border-border'>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.source')}</th>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.target')}</th>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.targetType')}</th>
-                    <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.stock')}</th>
+                    <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.product')}</th>
+                    <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.serialNumber')}</th>
                     <th scope='col' data-column-align='center' className='px-5 py-3.5 font-medium'>{t('table.quantity')}</th>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.timestamp')}</th>
                     <th scope='col' data-column-align='actions' className='px-5 py-3.5 font-medium'>{commonT('table.actions')}</th>
@@ -585,10 +604,8 @@ export function BranchStockTransferHistory({
                           {t(`targetType.${record.targetType}`)}
                         </CategoryBadge>
                       </td>
-                      <td className='px-5 py-4'>
-                        <span className='font-medium'>{record.stockId.productName ?? '—'}</span>
-                        <span className='ms-2 text-muted-foreground'>{record.stockId.serialNumber ?? '—'}</span>
-                      </td>
+                      <td className='px-5 py-4 font-medium'>{record.stockId.productName ?? '—'}</td>
+                      <td className='px-5 py-4 text-muted-foreground'>{record.stockId.serialNumber ?? '—'}</td>
                       <td dir='ltr' data-column-align='center' className='px-5 py-4 tabular-nums'>
                         {formatNumber(record.quantity, locale)}
                       </td>
@@ -625,7 +642,8 @@ export function BranchStockTransferHistory({
                   <dl className='mt-3 grid gap-2 text-sm'>
                     <MobileDetail label={t('table.source')} value={record.source.name} />
                     <MobileDetail label={t('table.target')} value={record.target.name} />
-                    <MobileDetail label={t('table.stock')} value={record.stockId.serialNumber ?? '—'} />
+                    <MobileDetail label={t('table.product')} value={record.stockId.productName ?? '—'} />
+                    <MobileDetail label={t('table.serialNumber')} value={record.stockId.serialNumber ?? '—'} />
                     <MobileDetail label={t('table.quantity')} value={formatNumber(record.quantity, locale)} />
                     <MobileDetail
                       label={t('table.timestamp')}

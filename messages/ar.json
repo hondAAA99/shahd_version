@@ -2853,6 +2853,8 @@
         "target": "الوجهة",
         "targetType": "نوع الوجهة",
         "stock": "المنتج",
+        "product": "اسم المنتج",
+        "serialNumber": "الرقم التسلسلي",
         "quantity": "الكمية",
         "timestamp": "تاريخ التحويل"
       },
