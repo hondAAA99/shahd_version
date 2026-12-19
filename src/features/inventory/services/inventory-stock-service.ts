@@ -11,6 +11,7 @@ type PopulatedProduct = {
   name?: string | null;
   serialNumber?: string | null;
   productSerialNumber?: string | null;
+  productNumber?: number | null;
 };
 
 type PopulatedStock = {
@@ -115,6 +116,7 @@ function mapInventoryStock(
     productName: product?.productName ?? product?.name ?? undefined,
     serialNumber:
       product?.serialNumber ?? product?.productSerialNumber ?? undefined,
+    productNumber: product?.productNumber ?? undefined,
   };
 }
 

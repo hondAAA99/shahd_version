@@ -12,6 +12,7 @@ type StockApiItem = {
   product_id: {
     _id: string
     productName?: string | null
+    productNumber?: number | null
     name?: string | null
     serialNumber?: string | null
     productSerialNumber?: string | null
@@ -53,6 +54,9 @@ function mapStock(item: StockApiItem): StockRecord {
                   item.product_id.productSerialNumber ??
                   '',
               }
+            : {}),
+          ...(item.product_id.productNumber != null
+            ? { productNumber: item.product_id.productNumber }
             : {}),
         }
       : null,

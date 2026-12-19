@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Pencil, Search, Trash2, X } from "lucide-react";
+import { Eye, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,7 @@ import { SalesReceiptDeleteDialog } from "./sales-receipt-delete-dialog";
 import { SalesReceiptDetailsSheet } from "./sales-receipt-details-sheet";
 import { SalesReceiptEditDialog } from "./sales-receipt-edit-dialog";
 import { DeferredSalesSection } from "./deferred-sales-section";
+import { CreateSaleSheet } from "./create-sale-sheet";
 
 type SalesManagementProps = {
   locale: Locale;
@@ -95,6 +96,7 @@ function getPaymentLabel(
 export function SalesManagement({ locale }: SalesManagementProps) {
   const t = useTranslations("salesManagement");
   const cashier = useTranslations("cashierDashboard");
+  const saleWorkflow = useTranslations("saleWorkflow");
   const router = useRouter();
   const { token, user, isLoading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -121,6 +123,7 @@ export function SalesManagement({ locale }: SalesManagementProps) {
     useState<ReceiptApiDocument | null>(null);
   const [deletingReceipt, setDeletingReceipt] =
     useState<ReceiptApiDocument | null>(null);
+  const [createSaleOpen, setCreateSaleOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [operationError, setOperationError] = useState("");
@@ -523,6 +526,23 @@ export function SalesManagement({ locale }: SalesManagementProps) {
           onEdit={setEditingReceipt}
           onDelete={setDeletingReceipt}
           getBranchName={getBranchName}
+          onProcessSale={() => setCreateSaleOpen(true)}
+        />
+      )}
+
+      {visibleSection === "records" && isAdmin && createSaleOpen && (
+        <CreateSaleSheet
+          open={createSaleOpen}
+          locale={locale}
+          branchId={filters.branchId}
+          onOpenChange={setCreateSaleOpen}
+          onSaleComplete={(reference, outcome) => {
+            setCreateSaleOpen(false);
+            setFeedback(outcome === "canceled"
+              ? cashier("receipts.canceledFeedback", { reference })
+              : saleWorkflow("feedback.completed", { reference }));
+            setRetryCount((count) => count + 1);
+          }}
         />
       )}
 
@@ -590,6 +610,7 @@ function SalesRecordsCard({
   onEdit,
   onDelete,
   getBranchName,
+  onProcessSale,
 }: {
   records: SalesManagementRecord[];
   meta: SalesManagementPage["meta"];
@@ -606,6 +627,7 @@ function SalesRecordsCard({
   onEdit: (record: ReceiptApiDocument) => void;
   onDelete: (record: ReceiptApiDocument) => void;
   getBranchName: (receipt: ReceiptApiDocument) => string;
+  onProcessSale: () => void;
 }) {
   return (
     <Card className="gap-0 overflow-hidden p-0">
@@ -615,9 +637,19 @@ function SalesRecordsCard({
             <CardTitle>{t("records.title")}</CardTitle>
             <CardDescription>{t("records.description")}</CardDescription>
           </div>
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-            {t("records.count", { count: meta.totalDoc })}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              {t("records.count", { count: meta.totalDoc })}
+            </span>
+            {isAdmin && (
+              <div className="flex flex-col items-end gap-1">
+                <Button type="button" onClick={onProcessSale}>
+                  <Plus aria-hidden="true" />
+                  {t("records.processSale")}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <label className="relative sm:col-span-2 xl:col-span-2">

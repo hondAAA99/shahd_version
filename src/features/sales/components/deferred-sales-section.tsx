@@ -20,8 +20,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/providers/auth-provider";
-import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
-import type { Branch } from "@/features/branches/types/branch";
 import { listDeferredSalesFromApi } from "@/features/clients/services/clients-api-service";
 import type {
   DeferredSaleAccountReference,
@@ -46,7 +44,6 @@ import { CreateSaleSheet } from "./create-sale-sheet";
 import { SalesReceiptDetailsSheet } from "./sales-receipt-details-sheet";
 
 type LoadState = "loading" | "ready" | "error";
-type BranchLoadState = "loading" | "ready" | "error";
 
 const pageSize = 20;
 
@@ -95,12 +92,6 @@ export function DeferredSalesSection() {
   const { token, user, isLoading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
   const [records, setRecords] = useState<DeferredSaleRecord[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [createBranchId, setCreateBranchId] = useState("");
-  const [branchLoadState, setBranchLoadState] =
-    useState<BranchLoadState>("loading");
-  const [branchLoadError, setBranchLoadError] = useState("");
-  const [branchRetryCount, setBranchRetryCount] = useState(0);
   const [createSaleOpen, setCreateSaleOpen] = useState(false);
   const [clientPhoneSearch, setClientPhoneSearch] = useState("");
   const [debouncedClientPhoneSearch, setDebouncedClientPhoneSearch] =
@@ -150,48 +141,6 @@ export function DeferredSalesSection() {
     },
     [router],
   );
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadBranches() {
-      if (authLoading) return;
-      if (!isAdmin) {
-        setBranches([]);
-        setBranchLoadState("ready");
-        return;
-      }
-      if (!token) {
-        setBranchLoadState("error");
-        setBranchLoadError(t("create.branchesLoadError"));
-        return;
-      }
-
-      setBranchLoadState("loading");
-      setBranchLoadError("");
-      try {
-        const result = await listBranchesFromApi(token);
-        if (!active) return;
-        setBranches(result);
-        setCreateBranchId((current) =>
-          result.some((branch) => branch._id === current) ? current : "",
-        );
-        setBranchLoadState("ready");
-      } catch (error) {
-        if (!active) return;
-        if (handleUnauthorized(error)) return;
-        setBranchLoadError(
-          getErrorMessage(error, t("create.branchesLoadError")),
-        );
-        setBranchLoadState("error");
-      }
-    }
-
-    void loadBranches();
-    return () => {
-      active = false;
-    };
-  }, [authLoading, branchRetryCount, handleUnauthorized, isAdmin, t, token]);
 
   useEffect(() => {
     let active = true;
@@ -370,7 +319,7 @@ export function DeferredSalesSection() {
   const firstItem =
     meta.totalDoc === 0 ? 0 : (meta.currentPage - 1) * pageSize + 1;
   const lastItem = Math.min(meta.currentPage * pageSize, meta.totalDoc);
-  const deferredBranchId = isAdmin ? createBranchId : user?.branchId;
+  const deferredBranchId = user?.role === "cashier" ? user.branchId : undefined;
   const paymentActionLabel =
     user?.role === "cashier" ? t("actions.payCashier") : t("actions.pay");
   const paymentActionAriaLabel =
@@ -380,7 +329,7 @@ export function DeferredSalesSection() {
   const canCreateSale =
     Boolean(token) &&
     (isAdmin
-      ? branchLoadState === "ready" && Boolean(createBranchId)
+      ? true
       : user?.role === "cashier" && Boolean(user.branchId));
 
   return (
@@ -398,35 +347,13 @@ export function DeferredSalesSection() {
                   {t("count", { count: meta.totalDoc })}
                 </span>
               )}
-              {isAdmin && (
-                <label className="flex items-center gap-2 text-sm">
-                  <span>{t("create.branchForSale")}</span>
-                  <select
-                    value={createBranchId}
-                    onChange={(event) =>
-                      setCreateBranchId(event.currentTarget.value)
-                    }
-                    disabled={
-                      branchLoadState !== "ready" || branches.length === 0
-                    }
-                    className="h-10 min-w-44 rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-                  >
-                    <option value="">{t("create.selectBranch")}</option>
-                    {branches.map((branch) => (
-                      <option key={branch._id} value={branch._id}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
               <Button
                 type="button"
                 disabled={!canCreateSale}
                 onClick={() => setCreateSaleOpen(true)}
               >
                 <Plus aria-hidden="true" />
-                {t("create.button")}
+                {t(isAdmin ? "create.processButton" : "create.button")}
               </Button>
             </div>
           </div>
@@ -448,31 +375,6 @@ export function DeferredSalesSection() {
                 className="ps-9"
               />
             </label>
-          )}
-          {isAdmin && branchLoadState === "loading" && (
-            <p role="status" className="mt-3 text-sm text-muted-foreground">
-              {t("create.branchesLoading")}
-            </p>
-          )}
-          {isAdmin && branchLoadState === "error" && (
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <p role="alert" className="text-sm text-destructive">
-                {branchLoadError}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setBranchRetryCount((count) => count + 1)}
-              >
-                {t("actions.retry")}
-              </Button>
-            </div>
-          )}
-          {isAdmin && branchLoadState === "ready" && branches.length === 0 && (
-            <p role="status" className="mt-3 text-sm text-muted-foreground">
-              {t("create.noBranches")}
-            </p>
           )}
         </CardHeader>
         {feedback && (

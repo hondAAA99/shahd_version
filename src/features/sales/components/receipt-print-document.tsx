@@ -23,6 +23,7 @@ export type ReceiptPrintDocumentData = {
   items: Array<{
     productId?: string;
     productName?: string;
+    productNumber?: number;
     serialNumber?: string;
     quantity?: number;
     unitPrice?: number;
@@ -41,6 +42,7 @@ export function ReceiptPrintDocument({
 }: ReceiptPrintDocumentProps) {
   const common = useTranslations("common");
   const t = useTranslations("cashierDashboard");
+  const commonT = useTranslations("common");
   const workflow = useTranslations("saleWorkflow");
   const paymentMethodLabels: Record<string, string> = {
     cash: t("paymentMethods.cash"),
@@ -136,6 +138,7 @@ export function ReceiptPrintDocument({
               <span className="receipt-print-product">
                 {item.productName}
               </span>
+              {item.productNumber !== undefined && <span className="receipt-print-product-number">{commonT("productNumber")}: {item.productNumber}</span>}
               {item.lineTotal !== undefined && (
                 <span dir="ltr">{formatCurrency(item.lineTotal, locale)}</span>
               )}

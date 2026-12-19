@@ -11,6 +11,7 @@ export type InventoryStockRecord = {
   quantity?: number;
   productId?: string;
   productName?: string;
+  productNumber?: number;
   serialNumber?: string;
 };
 

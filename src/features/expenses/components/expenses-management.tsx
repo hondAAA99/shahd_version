@@ -23,6 +23,8 @@ import { ExpenseDetailsSheet } from './expense-details-sheet'
 import { ExpenseFormSheet } from './expense-form-sheet'
 import { ExpenseStatisticsPanel } from './expense-statistics-panel'
 import { ExpensesTable } from './expenses-table'
+import type { Locale } from '@/i18n/routing'
+import { printExpenseRecord, type ExpensePrintRecord } from '../services/expense-print'
 
 const EMPTY_PAGE: ExpensePage = {
   meta: { totalDoc: 0, currentPage: 1, totalPages: 1, limit: 50 },
@@ -31,7 +33,8 @@ const EMPTY_PAGE: ExpensePage = {
 
 export function ExpensesManagement() {
   const t = useTranslations('expenses')
-  const locale = useLocale()
+  const commonT = useTranslations('common')
+  const locale = useLocale() as Locale
   const { user, token } = useAuth()
   const canManage = user?.role === 'admin'
   const sections = canManage
@@ -185,6 +188,22 @@ export function ExpensesManagement() {
     t,
   ])
 
+  function handlePrint(record: ExpensePrintRecord) {
+    const opened = printExpenseRecord(record, locale, {
+      appTitle: commonT('appTitle'),
+      title: t('print.title'),
+      name: t('table.name'),
+      detail: t('table.detail'),
+      amount: t('table.price'),
+      date: t('table.timestamp'),
+      status: t('deferred.table.status'),
+      unavailable: t('states.notAvailable'),
+    })
+    if (!opened) {
+      setFeedback({ kind: 'error', message: t('feedback.printPopupBlocked') })
+    }
+  }
+
   return (
     <section className='space-y-6'>
       <header className='flex flex-wrap items-start justify-between gap-4'>
@@ -308,6 +327,7 @@ export function ExpensesManagement() {
         }}
         onAdd={openCreate}
         onView={expense => void openView(expense)}
+        onPrint={expense => handlePrint({ name: expense.expenseName, detail: expense.expenseDetail, amount: expense.price, date: expense.deferredDate ?? expense.createdAt })}
         onEdit={expense => void openEdit(expense)}
         onDelete={openDelete}
       />
@@ -332,6 +352,7 @@ export function ExpensesManagement() {
       >
         <DeferredExpensesSection
           canManage={canManage}
+          onPrint={handlePrint}
         />
       </div>
 

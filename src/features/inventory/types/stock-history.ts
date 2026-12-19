@@ -1,6 +1,7 @@
 export type StockHistoryProduct = {
   _id: string;
   productName?: string;
+  productNumber?: number;
   serialNumber?: string;
 };
 

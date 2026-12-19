@@ -23,6 +23,7 @@ export function StockHistoryDetailsSheet({
   onOpenChange,
 }: StockHistoryDetailsSheetProps) {
   const t = useTranslations("stockHistory");
+  const commonT = useTranslations("common");
   const locale = useLocale() === "ar" ? "ar" : "en";
 
   function displayDate(value: string) {
@@ -77,6 +78,12 @@ export function StockHistoryDetailsSheet({
                   {t("details.productSection")}
                 </h2>
                 <dl className="grid gap-4">
+                  <Detail
+                    label={commonT("productNumber")}
+                    value={record.productId?.productNumber?.toString() ?? t("details.notAvailable")}
+                    dir="ltr"
+                    mono
+                  />
                   <Detail
                     label={t("table.product")}
                     value={

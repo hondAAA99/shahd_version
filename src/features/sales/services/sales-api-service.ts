@@ -19,6 +19,7 @@ export type ProcessSaleRequest = {
 
 export type ProcessSaleItem = {
   productName: string;
+  productNumber?: number;
   productSerialNumber: string;
   productPrice: number;
   productQuantity: number;
@@ -77,6 +78,9 @@ export type ReceiptRelationship =
       name?: string;
       role?: string;
       phone_number?: string;
+      productName?: string;
+      productNumber?: number;
+      serialNumber?: string;
     }
   | null;
 
@@ -123,6 +127,7 @@ export type ReceiptLineItemApi = {
   productId: ReceiptRelationship;
   productName?: string;
   serialNumber?: string;
+  productNumber?: number;
   quantity: number;
   unitPriceAtSale: number;
   lineTotal: number;

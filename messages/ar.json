@@ -1,6 +1,7 @@
 {
   "common": {
     "appTitle": "نظام Jacob",
+    "productNumber": "رقم المنتج",
     "appDescription": "نظام حديث لإدارة Jacob.",
     "language": "اللغة",
     "english": "الإنجليزية",
@@ -167,6 +168,7 @@
     "tabs": {
       "label": "أقسام إدارة الصيانة",
       "orders": "أوامر الصيانة",
+      "cashier": "لوحة الإصلاحات",
       "statistics": "إحصائيات الصيانة",
       "spares": "قطع الغيار"
     },
@@ -1383,6 +1385,10 @@
       "title": "إنشاء عملية بيع آجلة",
       "description": "أنشئ عملية بيع غير مسددة للفرع المحدد.",
       "create": "إنشاء بيع آجل",
+      "branchForSale": "الفرع",
+      "selectBranch": "اختر فرعًا",
+      "branchesLoading": "جارٍ تحميل الفروع…",
+      "branchesLoadError": "تعذّر تحميل الفروع.",
       "sessionUnavailable": "يلزم تسجيل الدخول بحساب مسؤول أو أمين صندوق.",
       "paymentMethod": "آجل",
       "steps": {
@@ -1537,6 +1543,7 @@
       },
       "create": {
         "button": "إنشاء بيع آجل",
+        "processButton": "معالجة بيع آجل",
         "branchForSale": "فرع البيع الجديد",
         "selectBranch": "اختر فرعًا",
         "branchesLoading": "جارٍ تحميل الفروع…",
@@ -1578,7 +1585,8 @@
       "count": "{count, plural, zero {لا توجد إيصالات} one {إيصال واحد} two {إيصالان} few {{count, number, western} إيصالات} many {{count, number, western} إيصالًا} other {{count, number, western} إيصال}}",
       "page": "الصفحة {current} من {total}",
       "emptyTitle": "لم يتم العثور على مبيعات",
-      "emptyDescription": "جرّب تغيير البحث أو عوامل التصفية."
+      "emptyDescription": "جرّب تغيير البحث أو عوامل التصفية.",
+      "processSale": "معالجة عملية بيع"
     },
     "filters": {
       "search": "البحث برقم الإيصال",
@@ -1704,7 +1712,9 @@
       "retry": "إعادة المحاولة",
       "viewNamed": "عرض {name}",
       "editNamed": "تعديل {name}",
-      "deleteNamed": "حذف {name}"
+      "deleteNamed": "حذف {name}",
+      "print": "طباعة المصروف",
+      "printNamed": "طباعة {name}"
     },
     "table": {
       "name": "اسم المصروف",
@@ -1767,7 +1777,8 @@
       "loadError": "تعذّر تحميل المصروفات. حاول مرة أخرى.",
       "loadOneError": "تعذّر تحميل هذا المصروف. ربما حُذف.",
       "saveError": "تعذّر حفظ المصروف. حاول مرة أخرى.",
-      "deleteError": "تعذّر حذف المصروف. حاول مرة أخرى."
+      "deleteError": "تعذّر حذف المصروف. حاول مرة أخرى.",
+      "printPopupBlocked": "اسمح بالنوافذ المنبثقة لطباعة هذا المصروف."
     },
     "statistics": {
       "title": "إحصائيات المصروفات",
@@ -1836,7 +1847,9 @@
         "viewNamed": "عرض تفاصيل المصروف المؤجل {name}",
         "editNamed": "تحديث المصروف المؤجل {name}",
         "deleteNamed": "حذف المصروف المؤجل {name}",
-        "payNamed": "تحديد المصروف المؤجل {name} كمدفوع"
+        "payNamed": "تحديد المصروف المؤجل {name} كمدفوع",
+        "print": "طباعة المصروف",
+        "printNamed": "طباعة {name}"
       },
       "table": {
         "deferredDate": "تاريخ الاستحقاق",
@@ -1899,6 +1912,9 @@
         "deleted": "تم حذف المصروف المؤجل.",
         "paid": "تم دفع المصروف المؤجل."
       }
+    },
+    "print": {
+      "title": "سجل المصروف"
     }
   },
   "wallets": {

@@ -37,6 +37,7 @@ export function getInitialStockRecords(
       product_id: {
         _id: product._id,
         productName: product.productName,
+        productNumber: product.productNumber,
         serialNumber: product.serialNumber,
       },
       total_quantity: seed.total_quantity,
@@ -111,6 +112,7 @@ export function withStockProductDetails(
         stock.product_id.productName || catalogueProduct?.productName,
       serialNumber:
         stock.product_id.serialNumber || catalogueProduct?.serialNumber,
+      productNumber: stock.product_id.productNumber ?? catalogueProduct?.productNumber,
     },
   };
 }
@@ -127,6 +129,7 @@ export function createStockRecord(
     product_id: {
       _id: product._id,
       productName: product.productName,
+      productNumber: product.productNumber,
       serialNumber: product.serialNumber,
     },
     total_quantity: dto.total_quantity,

@@ -94,6 +94,7 @@ type TopProductsProps = {
 
 export function TopProducts({ products, locale }: TopProductsProps) {
   const t = useTranslations("dashboard");
+  const commonT = useTranslations("common");
 
   return (
     <Card className="h-full min-w-0">
@@ -116,6 +117,7 @@ export function TopProducts({ products, locale }: TopProductsProps) {
               <tr key={product.id} className="border-b border-border/70 last:border-0">
                 <th scope="row" className="px-6 py-3.5 text-start font-medium">
                   {t(`productNames.${product.id}`)}
+                  <span className="block text-xs font-normal text-muted-foreground">{commonT("productNumber")}: {product.productNumber ?? "—"}</span>
                 </th>
                 <td data-column-align="center" className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
                   {product.sku}

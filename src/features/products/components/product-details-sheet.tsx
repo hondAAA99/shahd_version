@@ -31,6 +31,7 @@ export function ProductDetailsSheet({
   onDelete,
 }: ProductDetailsSheetProps) {
   const t = useTranslations("products");
+  const commonT = useTranslations("common");
   const locale = useLocale();
 
   function close() {
@@ -67,6 +68,10 @@ export function ProductDetailsSheet({
               <SheetDescription>{t("details.description")}</SheetDescription>
             </SheetHeader>
             <dl className="grid gap-5 p-6">
+              <div className="space-y-1">
+                <dt className="text-sm font-medium text-muted-foreground">{commonT("productNumber")}</dt>
+                <dd dir="ltr" className="font-mono text-sm">{product.productNumber ?? "—"}</dd>
+              </div>
               <div className="space-y-1">
                 <dt className="text-sm font-medium text-muted-foreground">
                   {t("table.serialNumber")}

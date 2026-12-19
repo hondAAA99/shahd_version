@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Eye, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Eye, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { ReactNode } from "react";
@@ -26,6 +26,7 @@ import type {
   DeferredExpenseInput,
   DeferredExpenseStatus,
 } from "../types/expense";
+import type { ExpensePrintRecord } from "../services/expense-print";
 import {
   createDeferredExpense,
   deleteDeferredExpense,
@@ -36,6 +37,7 @@ import {
 
 type DeferredExpensesSectionProps = {
   canManage: boolean;
+  onPrint: (record: ExpensePrintRecord) => void;
 };
 
 type DeferredExpenseEditor = {
@@ -71,6 +73,7 @@ function getStatus(expense: DeferredExpense): DeferredExpenseStatus {
 
 export function DeferredExpensesSection({
   canManage,
+  onPrint,
 }: DeferredExpensesSectionProps) {
   const t = useTranslations("expenses.deferred");
   const commonT = useTranslations("expenses");
@@ -372,6 +375,7 @@ export function DeferredExpensesSection({
                         expense={expense}
                         canManage={canManage}
                         onView={setViewing}
+                        onPrint={(expense) => onPrint({ name: expense.name, detail: expense.comments, amount: expense.price, date: expense.deferredDate, statusLabel: getStatus(expense) === "paid" ? t("status.paid") : t("status.pending") })}
                         onEdit={openEdit}
                         onDelete={setDeleting}
                         onPay={payExpense}
@@ -473,6 +477,7 @@ function DeferredExpenseActions({
   expense,
   canManage,
   onView,
+  onPrint,
   onEdit,
   onDelete,
   onPay,
@@ -480,6 +485,7 @@ function DeferredExpenseActions({
   expense: DeferredExpense;
   canManage: boolean;
   onView: (expense: DeferredExpense) => void;
+  onPrint: (expense: DeferredExpense) => void;
   onEdit: (expense: DeferredExpense) => void;
   onDelete: (expense: DeferredExpense) => void;
   onPay: (expense: DeferredExpense) => void;
@@ -498,6 +504,9 @@ function DeferredExpenseActions({
         onClick={() => onView(expense)}
       >
         <Eye aria-hidden="true" />
+      </Button>
+      <Button type="button" variant="ghost" size="icon" aria-label={t("printNamed", { name: expense.name })} title={t("print")} onClick={() => onPrint(expense)}>
+        <Printer aria-hidden="true" />
       </Button>
       {canManage && (
         <>

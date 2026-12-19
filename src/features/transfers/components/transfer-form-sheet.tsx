@@ -50,6 +50,7 @@ export function TransferFormSheet({
   onSubmit,
 }: TransferFormSheetProps) {
   const t = useTranslations("transfers");
+  const commonT = useTranslations("common");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const [sourceInventoryId, setSourceInventoryId] = useState("");
   const [targetType, setTargetType] = useState<"inventory" | "branch" | "">(
@@ -302,7 +303,7 @@ export function TransferFormSheet({
                 </option>
                 {products.map((product) => (
                   <option key={product._id} value={product._id}>
-                    {product.productName}
+                    {product.productName} · {product.productNumber ?? "—"}
                   </option>
                 ))}
               </select>
@@ -381,6 +382,10 @@ export function TransferFormSheet({
                   <SummaryRow
                     label={t("form.product")}
                     value={selectedProduct?.productName ?? t("details.notAvailable")}
+                  />
+                  <SummaryRow
+                    label={commonT("productNumber")}
+                    value={selectedProduct?.productNumber?.toString() ?? t("details.notAvailable")}
                   />
                   <SummaryRow
                     label={t("form.quantity")}

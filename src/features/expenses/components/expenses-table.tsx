@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Eye, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +22,7 @@ type ExpensesTableProps = {
   onPageSizeChange: (limit: number) => void;
   onAdd: () => void;
   onView: (expense: Expense) => void;
+  onPrint: (expense: Expense) => void;
   onEdit: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
 };
@@ -45,6 +46,7 @@ export function ExpensesTable({
   onPageSizeChange,
   onAdd,
   onView,
+  onPrint,
   onEdit,
   onDelete,
 }: ExpensesTableProps) {
@@ -66,6 +68,9 @@ export function ExpensesTable({
           onClick={() => onView(expense)}
         >
           <Eye aria-hidden="true" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" aria-label={t("actions.printNamed", { name: expense.expenseName })} title={t("actions.print")} onClick={() => onPrint(expense)}>
+          <Printer aria-hidden="true" />
         </Button>
         {canManage && (
           <>

@@ -11,6 +11,7 @@ type StockHistoryApiItem = {
     _id: string;
     productName?: string;
     serialNumber?: string;
+    productNumber?: number;
   } | null;
   supplierId:
     | {
@@ -46,6 +47,7 @@ function mapStockHistoryItem(item: StockHistoryApiItem): StockHistoryItem {
           _id: item.productId._id,
           productName: item.productId.productName,
           serialNumber: item.productId.serialNumber,
+          productNumber: item.productId.productNumber,
         }
       : null,
     supplierId:
@@ -81,6 +83,7 @@ export function resolveStockHistoryProduct(
       ...record.productId,
       productName: record.productId.productName || product?.productName,
       serialNumber: record.productId.serialNumber || product?.serialNumber,
+      productNumber: record.productId.productNumber ?? product?.productNumber,
     },
   };
 }

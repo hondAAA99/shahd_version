@@ -30,10 +30,12 @@ export type BranchTransferApiRecord = {
               _id?: string;
               productName?: string;
               serialNumber?: string;
+              productNumber?: number;
             }
           | null;
         productName?: string;
         serialNumber?: string;
+        productNumber?: number;
       }
     | null;
   quantity: number;

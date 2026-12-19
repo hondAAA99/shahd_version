@@ -61,6 +61,7 @@ export function StockTable({
   onDelete,
 }: StockTableProps) {
   const t = useTranslations("inventory");
+  const commonT = useTranslations("common");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const start =
     stocks.totalItems === 0 ? 0 : (stocks.page - 1) * stocks.pageSize + 1;
@@ -218,25 +219,28 @@ export function StockTable({
             <table className="w-full table-fixed text-start text-xs">
               <thead className="bg-muted/40">
                 <tr className="border-b border-border">
-                  <th scope="col" className="w-[18%] px-3 py-3.5 text-start font-medium">
+                  <th scope="col" className="w-[15%] px-3 py-3.5 text-start font-medium">
                     {t("table.product")}
                   </th>
-                  <th scope="col" data-column-align="center" className="w-[12%] px-2 py-3.5 font-medium">
-                    {t("table.serialNumber")}
-                  </th>
-                  <th scope="col" data-column-align="center" className="w-[8%] px-2 py-3.5 font-medium">
-                    {t("table.quantity")}
+                  <th scope="col" data-column-align="center" className="w-[10%] px-2 py-3.5 font-medium">
+                    {commonT("productNumber")}
                   </th>
                   <th scope="col" data-column-align="center" className="w-[10%] px-2 py-3.5 font-medium">
+                    {t("table.serialNumber")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="w-[7%] px-2 py-3.5 font-medium">
+                    {t("table.quantity")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="w-[9%] px-2 py-3.5 font-medium">
                     {t("table.status")}
                   </th>
-                  <th scope="col" data-column-align="center" className="w-[12%] px-2 py-3.5 font-medium">
+                  <th scope="col" data-column-align="center" className="w-[11%] px-2 py-3.5 font-medium">
                     {t("table.sellingPrice")}
                   </th>
-                  <th scope="col" data-column-align="center" className="w-[12%] px-2 py-3.5 font-medium">
+                  <th scope="col" data-column-align="center" className="w-[11%] px-2 py-3.5 font-medium">
                     {t("table.wholesalePrice")}
                   </th>
-                  <th scope="col" data-column-align="center" className="w-[12%] px-2 py-3.5 font-medium">
+                  <th scope="col" data-column-align="center" className="w-[11%] px-2 py-3.5 font-medium">
                     {t("table.purchasePrice")}
                   </th>
                   <th scope="col" data-column-align="center" className="w-[8%] px-2 py-3.5 font-medium">
@@ -258,6 +262,9 @@ export function StockTable({
                         {stock.product_id?.productName ?? t("details.notAvailable")}
                       </span>
                     </th>
+                    <td dir="ltr" data-column-align="center" className="px-2 py-4 font-mono text-muted-foreground">
+                      {stock.product_id?.productNumber ?? t("details.notAvailable")}
+                    </td>
                     <td
                       dir="auto"
                       data-column-align="center"
@@ -309,6 +316,11 @@ export function StockTable({
                     <dt className="text-muted-foreground">{t("table.status")}</dt>
                     <dd>{statusBadge(stock)}</dd>
                   </div>
+                  <MobileDetail
+                    label={commonT("productNumber")}
+                    value={stock.product_id?.productNumber?.toString() ?? t("details.notAvailable")}
+                    dir="ltr"
+                  />
                   <MobileDetail
                     label={t("table.serialNumber")}
                     value={stock.product_id?.serialNumber ?? t("details.notAvailable")}
@@ -448,7 +460,7 @@ function MobileDetail({
 }: {
   label: string;
   value: string;
-  dir?: "auto";
+  dir?: "auto" | "ltr";
 }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

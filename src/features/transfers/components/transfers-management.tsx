@@ -69,7 +69,7 @@ async function loadProductOptions(
     limit: productLookupPageSize,
   });
   const products: TransferProductReference[] = firstPage.items.map(
-    ({ _id, productName }) => ({ _id, productName }),
+    ({ _id, productName, productNumber, serialNumber }) => ({ _id, productName, productNumber, serialNumber }),
   );
 
   for (let page = 2; page <= firstPage.totalPages; page += 1) {
@@ -78,7 +78,7 @@ async function loadProductOptions(
       limit: productLookupPageSize,
     });
     products.push(
-      ...result.items.map(({ _id, productName }) => ({ _id, productName })),
+      ...result.items.map(({ _id, productName, productNumber, serialNumber }) => ({ _id, productName, productNumber, serialNumber })),
     );
   }
 

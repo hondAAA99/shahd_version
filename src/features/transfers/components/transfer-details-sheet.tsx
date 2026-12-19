@@ -34,6 +34,7 @@ export function TransferDetailsSheet({
   onDelete,
 }: TransferDetailsSheetProps) {
   const t = useTranslations("transfers");
+  const commonT = useTranslations("common");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const timestamp =
     transfer?.timestamp &&
@@ -82,6 +83,11 @@ export function TransferDetailsSheet({
                 value={
                   transfer.productId?.productName ?? t("details.notAvailable")
                 }
+              />
+              <Detail
+                label={commonT("productNumber")}
+                value={transfer.productId?.productNumber?.toString() ?? t("details.notAvailable")}
+                direction="ltr"
               />
               <Detail
                 label={t("details.destinationId")}

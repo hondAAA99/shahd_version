@@ -25,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { createClientOnApi } from "@/features/clients/services/clients-api-service";
 import type { BranchInventoryPage } from "@/features/branches/types/branch-inventory";
+import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
+import type { Branch } from "@/features/branches/types/branch";
 import { listBranchInventory } from "@/features/branches/services/branch-inventory-service";
 import {
   listAllEmployeesFromApi,
@@ -74,6 +76,7 @@ function mapInventoryProducts(
           {
             _id: productId._id,
             productName: productId.productName,
+            productNumber: productId.productNumber,
             serialNumber: productId.serialNumber,
           },
         ]
@@ -113,12 +116,18 @@ export function CreateSaleSheet({
   branchId,
 }: CreateSaleSheetProps) {
   const t = useTranslations("saleWorkflow");
+  const commonT = useTranslations("common");
   const cashier = useTranslations("cashierDashboard");
   const currentLocale = useLocale();
   const router = useRouter();
   const { token, user } = useAuth();
   const isDeferredMode = mode === "deferred";
-  const saleBranchId = isDeferredMode ? branchId : user?.branchId;
+  const isAdmin = user?.role === "admin";
+  const [saleBranches, setSaleBranches] = useState<Branch[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState(branchId ?? "");
+  const [branchLoadState, setBranchLoadState] = useState<LookupState>("loading");
+  const [branchLoadError, setBranchLoadError] = useState("");
+  const saleBranchId = isAdmin ? selectedBranchId : user?.branchId;
   const [step, setStep] = useState<WorkflowStep>("build");
   const [salesmen, setSalesmen] = useState<BranchSalesman[]>([]);
   const [salesmenState, setSalesmenState] = useState<LookupState>("loading");
@@ -166,6 +175,26 @@ export function CreateSaleSheet({
     [router, t],
   );
 
+  useEffect(() => {
+    if (!open || !isAdmin || !token) return;
+    let active = true;
+    void listBranchesFromApi(token).then((result) => {
+      if (!active) return;
+      setSaleBranches(result);
+      setBranchLoadError("");
+      setSelectedBranchId((current) => {
+        if (branchId && result.some((branch) => branch._id === branchId)) return branchId;
+        return result.some((branch) => branch._id === current) ? current : "";
+      });
+      setBranchLoadState("ready");
+    }).catch((error) => {
+      if (!active) return;
+      setBranchLoadState("error");
+      setBranchLoadError(requestErrorMessage(error, t("deferred.branchesLoadError")));
+    });
+    return () => { active = false; };
+  }, [branchId, isAdmin, open, requestErrorMessage, t, token]);
+
   function showRequestError(error: unknown) {
     setOperationError(requestErrorMessage(error, t("operationError")));
   }
@@ -193,7 +222,7 @@ export function CreateSaleSheet({
       }
       try {
         const result =
-          isDeferredMode && user?.role === "admin"
+          user?.role === "admin"
             ? await listAllEmployeesFromApi(token, {
                 branchId: saleBranchId,
                 active: true,
@@ -357,8 +386,7 @@ export function CreateSaleSheet({
     event.preventDefault();
     if (requestInFlight.current) return;
 
-    const canCreateSale =
-      user?.role === "cashier" || (isDeferredMode && user?.role === "admin");
+    const canCreateSale = user?.role === "cashier" || user?.role === "admin";
     if (!token || !canCreateSale) {
       setValidationError(
         isDeferredMode
@@ -367,7 +395,7 @@ export function CreateSaleSheet({
       );
       return;
     }
-    if (isDeferredMode && !saleBranchId) {
+    if (!saleBranchId) {
       setValidationError(t("validation.branchRequired"));
       return;
     }
@@ -436,7 +464,10 @@ export function CreateSaleSheet({
           branchId: saleBranchId,
         });
       } else {
-        result = await processSale(token, request);
+        result = await processSale(token, {
+          ...request,
+          ...(user?.role === "admin" && saleBranchId ? { branchId: saleBranchId } : {}),
+        });
       }
       setProcessedSale(result);
       const responseClientName = result.clientData.name?.trim() ?? "";
@@ -798,6 +829,34 @@ export function CreateSaleSheet({
             {step === "build" ? (
               <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
                 <div className="grid gap-4 sm:grid-cols-2">
+                  {isAdmin && (
+                    <div className="space-y-2 sm:col-span-2">
+                      <label htmlFor="sale-branch" className="text-sm font-medium">
+                        {t("deferred.branchForSale")}
+                      </label>
+                      <select
+                        id="sale-branch"
+                        value={selectedBranchId}
+                        onChange={(event) => {
+                          setSelectedBranchId(event.currentTarget.value);
+                          setSalesmanId("");
+                          setLineItems([]);
+                          setSelectedProductId("");
+                          setValidationError("");
+                        }}
+                        disabled={isProcessing || branchLoadState !== "ready"}
+                        aria-required="true"
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                      >
+                        <option value="">{t("deferred.selectBranch")}</option>
+                        {saleBranches.map((branch) => (
+                          <option key={branch._id} value={branch._id}>{branch.name}</option>
+                        ))}
+                      </select>
+                      {branchLoadState === "loading" && <p role="status" className="text-sm text-muted-foreground">{t("deferred.branchesLoading")}</p>}
+                      {branchLoadError && <p role="alert" className="text-sm text-destructive">{branchLoadError}</p>}
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <label
                       htmlFor="sale-salesman"
@@ -945,7 +1004,7 @@ export function CreateSaleSheet({
                         <option value="">{t("selectProduct")}</option>
                         {matchingProducts.map((product) => (
                           <option key={product._id} value={product._id}>
-                            {product.productName} — {product.serialNumber}
+                            {product.productName} — {product.productNumber ?? "—"} — {product.serialNumber}
                           </option>
                         ))}
                       </select>
@@ -1077,6 +1136,7 @@ export function CreateSaleSheet({
                                 <p className="break-words text-sm font-medium">
                                   {product?.productName ?? t("notAvailable")}
                                 </p>
+                                <p dir="ltr" className="text-xs text-muted-foreground">{commonT("productNumber")}: {product?.productNumber ?? "—"}</p>
                                 <p
                                   dir="ltr"
                                   className="break-all text-xs text-muted-foreground"
@@ -1238,6 +1298,7 @@ export function CreateSaleSheet({
                           totalLabel: t("receipt.receiptPrice"),
                           items: processedSale.items.map((item) => ({
                             productName: item.productName,
+                            productNumber: item.productNumber,
                             serialNumber: item.productSerialNumber,
                             quantity: item.productQuantity,
                             unitPrice: item.productPrice,
@@ -1673,6 +1734,7 @@ export function CreateSaleSheet({
               subtotal: processedSale.receiptPrice,
               items: processedSale.items.map((item) => ({
                 productName: item.productName,
+                productNumber: item.productNumber,
                 serialNumber: item.productSerialNumber,
                 quantity: item.productQuantity,
                 unitPrice: item.productPrice,

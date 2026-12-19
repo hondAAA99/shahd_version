@@ -54,6 +54,7 @@ function getBranchName(
 
 export function BranchInventoryManagement() {
   const t = useTranslations('branchInventory')
+  const commonT = useTranslations('common')
   const branchT = useTranslations('branchManagement')
   const locale = useLocale() === 'ar' ? 'ar' : 'en'
   const router = useRouter()
@@ -509,6 +510,9 @@ export function BranchInventoryManagement() {
                         {t('table.product')}
                       </th>
                       <th data-column-align='center' className='px-5 py-3.5 font-medium'>
+                        {commonT('productNumber')}
+                      </th>
+                      <th data-column-align='center' className='px-5 py-3.5 font-medium'>
                         {t('table.serialNumber')}
                       </th>
                       <th data-column-align='center' className='px-5 py-3.5 font-medium'>
@@ -535,6 +539,9 @@ export function BranchInventoryManagement() {
                           {record.productId?.productName ??
                             t('details.notAvailable')}
                         </th>
+                        <td dir='ltr' data-column-align='center' className='px-5 py-4 font-mono'>
+                          {record.productId?.productNumber ?? t('details.notAvailable')}
+                        </td>
                         <td dir='auto' data-column-align='center' className='px-5 py-4 font-mono'>
                           {record.productId?.serialNumber ?? t('details.notAvailable')}
                         </td>
@@ -586,6 +593,10 @@ export function BranchInventoryManagement() {
                       />
                     </div>
                     <dl className='mt-3 grid gap-2 text-sm'>
+                      <MobileDetail
+                        label={commonT('productNumber')}
+                        value={record.productId?.productNumber?.toString() ?? t('details.notAvailable')}
+                      />
                       <MobileDetail
                         label={t('table.branch')}
                         value={getBranchName(record, t('details.notAvailable'))}
@@ -702,8 +713,8 @@ export function BranchInventoryManagement() {
           <SheetHeader>
             <SheetTitle>{t('form.title')}</SheetTitle>
             <SheetDescription>
-              {editingRecord?.productId?.productName ??
-                t('details.notAvailable')}
+              {editingRecord?.productId?.productName ?? t('details.notAvailable')}
+              {' · '}{commonT('productNumber')}: {editingRecord?.productId?.productNumber ?? t('details.notAvailable')}
             </SheetDescription>
           </SheetHeader>
           <div className='space-y-2 px-4'>
@@ -1021,6 +1032,7 @@ function BranchInventoryDetailsSheet({
   onDelete: (record: BranchInventoryRecord) => void
 }) {
   const t = useTranslations('branchInventory')
+  const commonT = useTranslations('common')
 
   return (
     <Sheet
@@ -1052,6 +1064,10 @@ function BranchInventoryDetailsSheet({
               <SheetDescription>{t('details.description')}</SheetDescription>
             </SheetHeader>
             <dl className='grid gap-5 p-6'>
+              <Detail
+                label={commonT('productNumber')}
+                value={record.productId?.productNumber?.toString() ?? t('details.notAvailable')}
+              />
               <Detail
                 label={t('table.branch')}
                 value={getBranchName(record, t('details.notAvailable'))}

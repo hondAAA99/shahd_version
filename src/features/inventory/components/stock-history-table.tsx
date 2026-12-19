@@ -54,6 +54,7 @@ export function StockHistoryTable({
   onView,
 }: StockHistoryTableProps) {
   const t = useTranslations("stockHistory");
+  const commonT = useTranslations("common");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const start =
     history.totalItems === 0
@@ -192,6 +193,9 @@ export function StockHistoryTable({
                   <th scope="col" className="w-[18%] px-5 py-3.5 text-start font-medium">
                     {t("table.product")}
                   </th>
+                  <th scope="col" className="w-[10%] px-3 py-3.5 text-start font-medium">
+                    {commonT("productNumber")}
+                  </th>
                   <th scope="col" className="w-[14%] px-4 py-3.5 text-start font-medium">
                     {t("table.supplier")}
                   </th>
@@ -224,6 +228,7 @@ export function StockHistoryTable({
                     <th scope="row" className="px-5 py-4 text-start font-medium">
                       <span className="block break-words">{record.productId?.productName ?? t("details.notAvailable")}</span>
                     </th>
+                    <td dir="ltr" className="px-3 py-4 font-mono text-muted-foreground">{record.productId?.productNumber ?? t("details.notAvailable")}</td>
                     <td className="px-4 py-4 text-muted-foreground">
                       <span className="block break-words">{record.supplierId?.name ?? t("details.notAvailable")}</span>
                     </td>
@@ -257,6 +262,10 @@ export function StockHistoryTable({
                   {viewAction(record)}
                 </div>
                 <dl className="mt-3 grid gap-2 text-sm">
+                  <MobileDetail
+                    label={commonT("productNumber")}
+                    value={record.productId?.productNumber?.toString() ?? t("details.notAvailable")}
+                  />
                   <MobileDetail
                     label={t("table.date")}
                     value={displayDate(record.timestamp)}

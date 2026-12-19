@@ -32,7 +32,7 @@ import { MaintenanceRepairOperationDialog } from "./maintenance-repair-operation
 type LoadState = "loading" | "ready" | "error";
 const pageSize = 50;
 
-export function MaintenanceCashierDashboard() {
+export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?: boolean }) {
   const t = useTranslations("maintenanceCashier");
   const orders = useTranslations("maintenanceOrders");
   const router = useRouter();
@@ -77,7 +77,7 @@ export function MaintenanceCashierDashboard() {
     let active = true;
     void Promise.resolve().then(async () => {
       if (!active) return;
-      if (!token || user?.role !== "cashier" || !user.branchId) {
+      if (!token || (user?.role !== "cashier" && !(adminMode && user?.role === "admin")) || (user?.role === "cashier" && !user.branchId)) {
         setOptionsState("error");
         setOptionsError(t("loadError"));
         return;
@@ -87,7 +87,7 @@ export function MaintenanceCashierDashboard() {
       setOptionsError("");
       try {
         const [nextSpares, nextWorkers] = await Promise.all([
-          listAllBranchSpares(token, { branchId: user.branchId }),
+          listAllBranchSpares(token, user.role === "cashier" ? { branchId: user.branchId } : {}),
           listBranchWorkers(token, "maintenance-worker"),
         ]);
         if (!active) return;
@@ -107,7 +107,7 @@ export function MaintenanceCashierDashboard() {
     return () => {
       active = false;
     };
-  }, [isAuthLoading, optionsRetry, router, t, token, user?.branchId, user?.role]);
+  }, [adminMode, isAuthLoading, optionsRetry, router, t, token, user?.branchId, user?.role]);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -115,7 +115,7 @@ export function MaintenanceCashierDashboard() {
     let active = true;
     void Promise.resolve().then(async () => {
       if (!active) return;
-      if (!token || user?.role !== "cashier" || !user.branchId) {
+      if (!token || (user?.role !== "cashier" && !(adminMode && user?.role === "admin")) || (user?.role === "cashier" && !user.branchId)) {
         setListState("error");
         setLoadError(t("loadError"));
         return;
@@ -127,7 +127,7 @@ export function MaintenanceCashierDashboard() {
         const result = await listMaintenanceRepairs(token, {
           page,
           limit: pageSize,
-          branchId: user.branchId,
+          ...(user.role === "cashier" ? { branchId: user.branchId } : {}),
           ...(spareFilter !== "all" ? { spareId: spareFilter } : {}),
           ...(statusFilter !== "all" ? { status: statusFilter } : {}),
           ...(phoneSearchQuery
@@ -152,6 +152,7 @@ export function MaintenanceCashierDashboard() {
       active = false;
     };
   }, [
+    adminMode,
     isAuthLoading,
     listRetry,
     page,
@@ -212,7 +213,7 @@ export function MaintenanceCashierDashboard() {
     operation: MaintenanceStatusOperation,
   ) {
     if (activeOperation) return;
-    if (!token || user?.role !== "cashier") {
+    if (!token || (user?.role !== "cashier" && !(adminMode && user?.role === "admin"))) {
       setOperationError(t("sessionExpired"));
       return;
     }

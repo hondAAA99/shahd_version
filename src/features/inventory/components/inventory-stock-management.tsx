@@ -45,6 +45,7 @@ const pageSize = 50;
 
 export function InventoryStockManagement() {
   const t = useTranslations("inventory");
+  const commonT = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
   const { token } = useAuth();
@@ -344,6 +345,8 @@ export function InventoryStockManagement() {
                 {stock.product_id?.serialNumber ??
                   t("sections.inventoryStocks.table.notAvailable")}
                 {" — "}
+                {stock.product_id?.productNumber ?? "—"}
+                {" — "}
                 {stock.product_id?.productName ??
                   t("sections.inventoryStocks.table.notAvailable")}
               </option>
@@ -450,6 +453,9 @@ export function InventoryStockManagement() {
                         {t("sections.inventoryStocks.table.product")}
                       </th>
                       <th scope="col" className="px-4 py-3 text-start font-medium">
+                        {commonT("productNumber")}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-start font-medium">
                         {t("table.serialNumber")}
                       </th>
                       <th scope="col" className="px-4 py-3 text-start font-medium">
@@ -485,6 +491,9 @@ export function InventoryStockManagement() {
                           {item.productName ??
                             t("sections.inventoryStocks.table.notAvailable")}
                         </th>
+                        <td dir="ltr" className="px-4 py-3 font-mono">
+                          {item.productNumber ?? t("sections.inventoryStocks.table.notAvailable")}
+                        </td>
                         <td dir="auto" className="break-all px-4 py-3 font-mono">
                           {item.serialNumber ??
                             t("sections.inventoryStocks.table.notAvailable")}
@@ -816,6 +825,8 @@ function InventoryStockEditorSheet({
                       <option key={stock._id} value={stock._id}>
                         {stock.product_id?.serialNumber ??
                           t("sections.inventoryStocks.table.notAvailable")}
+                        {" — "}
+                        {stock.product_id?.productNumber ?? "—"}
                         {" — "}
                         {stock.product_id?.productName ??
                           t("sections.inventoryStocks.table.notAvailable")}

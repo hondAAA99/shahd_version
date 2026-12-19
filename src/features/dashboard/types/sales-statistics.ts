@@ -41,6 +41,7 @@ export type SalesTimeBucket = {
 export type SalesProductStatistic = {
   productId: string;
   productName: string;
+  productNumber?: number;
   quantitySold: number;
   revenue: number;
   costOfGoodsSold: number;

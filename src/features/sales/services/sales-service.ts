@@ -212,6 +212,7 @@ export function calculateSaleQuote(
     return {
       productId: option.product._id,
       productName: option.product.productName,
+      productNumber: option.product.productNumber,
       serialNumber: option.product.serialNumber,
       quantity: item.quantity,
       unitPrice: option.unitPrice,

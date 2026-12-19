@@ -6,6 +6,7 @@ export type TransferBranchReference = Pick<Branch, "_id"> &
 export type TransferProductReference = {
   _id: string;
   productName?: string;
+  productNumber?: number;
   serialNumber?: string;
 };
 

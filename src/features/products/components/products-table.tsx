@@ -49,6 +49,7 @@ export function ProductsTable({
   onDelete,
 }: ProductsTableProps) {
   const t = useTranslations("products");
+  const commonT = useTranslations("common");
   const start = products.totalItems === 0 ? 0 : (products.page - 1) * products.pageSize + 1;
   const end = Math.min(products.page * products.pageSize, products.totalItems);
   const hasActiveFilters = Boolean(query.trim()) || productTypeId !== "all";
@@ -154,6 +155,9 @@ export function ProductsTable({
                     {t("table.productName")}
                   </th>
                   <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">
+                    {commonT("productNumber")}
+                  </th>
+                  <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">
                     {t("table.serialNumber")}
                   </th>
                   <th scope="col" className="px-5 py-3.5 text-start font-medium">
@@ -176,6 +180,9 @@ export function ProductsTable({
                     >
                       <span className="block truncate">{product.productName}</span>
                     </th>
+                    <td dir="ltr" data-column-align="center" className="px-5 py-4 font-mono text-xs text-muted-foreground">
+                      {product.productNumber ?? "—"}
+                    </td>
                     <td dir="auto" data-column-align="center" className="px-5 py-4 font-mono text-xs text-muted-foreground">
                       {product.serialNumber}
                     </td>
@@ -203,6 +210,10 @@ export function ProductsTable({
                   {actions(product)}
                 </div>
                 <dl className="mt-3 grid gap-2 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <dt className="text-muted-foreground">{commonT("productNumber")}</dt>
+                    <dd dir="ltr" className="font-mono text-xs">{product.productNumber ?? "—"}</dd>
+                  </div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <dt className="text-muted-foreground">
                       {t("table.serialNumber")}

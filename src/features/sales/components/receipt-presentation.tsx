@@ -30,6 +30,7 @@ export type ReceiptPresentationData = {
   items?: Array<{
     productId?: string;
     productName?: string;
+    productNumber?: number;
     serialNumber?: string;
     quantity?: number;
     unitPrice?: number;
@@ -57,6 +58,7 @@ export function ReceiptPresentation({
   paymentMethodControl,
 }: ReceiptPresentationProps) {
   const t = useTranslations("cashierDashboard");
+  const commonT = useTranslations("common");
   const unavailable = t("receipts.notAvailable");
 
   const statusVariant =
@@ -169,6 +171,7 @@ export function ReceiptPresentation({
                       <span className="block break-words">
                         {item.productName ?? unavailable}
                       </span>
+                      {item.productNumber !== undefined && <span dir="ltr" className="block text-xs text-muted-foreground">{commonT("productNumber")}: {item.productNumber}</span>}
                       {item.serialNumber && (
                         <span
                           dir="ltr"

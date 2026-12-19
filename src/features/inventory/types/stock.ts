@@ -3,7 +3,7 @@ import type { SupplierListItem } from "@/features/suppliers/types/supplier";
 
 export type StockProduct =
   | (Pick<ProductDetail, "_id"> &
-      Partial<Pick<ProductDetail, "productName" | "serialNumber">>)
+      Partial<Pick<ProductDetail, "productName" | "productNumber" | "serialNumber">>)
   | null;
 
 export const stockStatusValues = [

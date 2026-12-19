@@ -99,6 +99,7 @@ function mapTransferRecord(
       ? {
           _id: ('_id' in stock ? stock._id : undefined) ?? stockId,
           productName: stock.productName,
+          productNumber: stock.productNumber,
           serialNumber: stock.serialNumber,
         }
       : { _id: stockId },
@@ -161,6 +162,7 @@ export function BranchStockTransferHistory({
 }) {
   const t = useTranslations('branchInventory.transferHistory')
   const commonT = useTranslations('branchInventory')
+  const commonLabelT = useTranslations('common')
   const locale = useLocale() === 'ar' ? 'ar' : 'en'
   const router = useRouter()
   const [branches, setBranches] = useState(initialBranches)
@@ -593,6 +595,7 @@ export function BranchStockTransferHistory({
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.target')}</th>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.targetType')}</th>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.product')}</th>
+                    <th scope='col' className='px-5 py-3.5 text-start font-medium'>{commonLabelT('productNumber')}</th>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.serialNumber')}</th>
                     <th scope='col' data-column-align='center' className='px-5 py-3.5 font-medium'>{t('table.quantity')}</th>
                     <th scope='col' className='px-5 py-3.5 text-start font-medium'>{t('table.timestamp')}</th>
@@ -610,6 +613,7 @@ export function BranchStockTransferHistory({
                         </CategoryBadge>
                       </td>
                       <td className='px-5 py-4 font-medium'>{record.stockId.productName ?? '—'}</td>
+                      <td dir='ltr' className='px-5 py-4 font-mono'>{record.stockId.productNumber ?? '—'}</td>
                       <td className='px-5 py-4 text-muted-foreground'>{record.stockId.serialNumber ?? '—'}</td>
                       <td dir='ltr' data-column-align='center' className='px-5 py-4 tabular-nums'>
                         {formatNumber(record.quantity, locale)}
@@ -648,6 +652,7 @@ export function BranchStockTransferHistory({
                     <MobileDetail label={t('table.source')} value={record.source.name} />
                     <MobileDetail label={t('table.target')} value={record.target.name} />
                     <MobileDetail label={t('table.product')} value={record.stockId.productName ?? '—'} />
+                    <MobileDetail label={commonLabelT('productNumber')} value={record.stockId.productNumber?.toString() ?? '—'} />
                     <MobileDetail label={t('table.serialNumber')} value={record.stockId.serialNumber ?? '—'} />
                     <MobileDetail label={t('table.quantity')} value={formatNumber(record.quantity, locale)} />
                     <MobileDetail
@@ -1101,7 +1106,7 @@ function BranchStockTransferFormSheet({
                     stock.productId
                       ? [(
                           <option key={stock.productId._id} value={stock.productId._id}>
-                            {stock.productId.productName} · {stock.productId.serialNumber}
+                            {stock.productId.productName} · {stock.productId.productNumber ?? '—'} · {stock.productId.serialNumber}
                           </option>
                         )]
                       : [],

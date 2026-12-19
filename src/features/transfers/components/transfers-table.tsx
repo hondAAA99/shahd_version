@@ -76,6 +76,7 @@ export function TransfersTable({
   onDelete,
 }: TransfersTableProps) {
   const t = useTranslations("transfers");
+  const commonT = useTranslations("common");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const start =
     transfers.totalItems === 0
@@ -307,6 +308,7 @@ export function TransfersTable({
                       <span className="block break-words">
                         {transfer.productId?.productName ?? t("details.notAvailable")}
                       </span>
+                      <span className="block text-xs text-muted-foreground">{commonT("productNumber")}: {transfer.productId?.productNumber ?? t("details.notAvailable")}</span>
                     </td>
                     <td className="px-4 py-4 text-muted-foreground">
                       {getTimestamp(transfer)}
@@ -334,6 +336,7 @@ export function TransfersTable({
                     <p className="mt-1 break-words text-sm text-muted-foreground">
                       {getTargetName(transfer)}
                     </p>
+                    <p className="mt-1 text-xs text-muted-foreground">{commonT("productNumber")}: {transfer.productId?.productNumber ?? t("details.notAvailable")}</p>
                   </div>
                   {actions(transfer)}
                 </div>

@@ -1,6 +1,7 @@
 {
   "common": {
     "appTitle": "Jacob",
+    "productNumber": "Product Number",
     "appDescription": "A modern Jacob management application.",
     "language": "Language",
     "english": "English",
@@ -167,6 +168,7 @@
     "tabs": {
       "label": "Maintenance management sections",
       "orders": "Maintenance orders",
+      "cashier": "Repair dashboard",
       "statistics": "Maintenance statistics",
       "spares": "Spares"
     },
@@ -1384,6 +1386,10 @@
       "title": "Create Deferred Sale",
       "description": "Create an unpaid sale for the selected branch.",
       "create": "Create deferred sale",
+      "branchForSale": "Branch",
+      "selectBranch": "Select a branch",
+      "branchesLoading": "Loading branches…",
+      "branchesLoadError": "Branches could not be loaded.",
       "sessionUnavailable": "An authorized administrator or cashier session is required.",
       "paymentMethod": "Deferred",
       "steps": {
@@ -1538,6 +1544,7 @@
       },
       "create": {
         "button": "Create deferred sale",
+        "processButton": "Process a deferred sale",
         "branchForSale": "Branch for new sale",
         "selectBranch": "Select a branch",
         "branchesLoading": "Loading branches…",
@@ -1579,7 +1586,8 @@
       "count": "{count, plural, one {{count, number, western} receipt} other {{count, number, western} receipts}}",
       "page": "Page {current} of {total}",
       "emptyTitle": "No sales found",
-      "emptyDescription": "Try changing the search or filters."
+      "emptyDescription": "Try changing the search or filters.",
+      "processSale": "Process a sale"
     },
     "filters": {
       "search": "Search by receipt number",
@@ -1705,7 +1713,9 @@
       "retry": "Retry",
       "viewNamed": "View {name}",
       "editNamed": "Edit {name}",
-      "deleteNamed": "Delete {name}"
+      "deleteNamed": "Delete {name}",
+      "print": "Print expense",
+      "printNamed": "Print {name}"
     },
     "table": {
       "name": "Expense name",
@@ -1768,7 +1778,8 @@
       "loadError": "Expenses could not be loaded. Try again.",
       "loadOneError": "This expense could not be loaded. It may have been removed.",
       "saveError": "The expense could not be saved. Try again.",
-      "deleteError": "The expense could not be deleted. Try again."
+      "deleteError": "The expense could not be deleted. Try again.",
+      "printPopupBlocked": "Allow pop-ups to print this expense."
     },
     "statistics": {
       "title": "Expense statistics",
@@ -1836,7 +1847,9 @@
         "viewNamed": "View deferred expense {name}",
         "editNamed": "Update deferred expense {name}",
         "deleteNamed": "Delete deferred expense {name}",
-        "payNamed": "Mark deferred expense {name} as paid"
+        "payNamed": "Mark deferred expense {name} as paid",
+        "print": "Print expense",
+        "printNamed": "Print {name}"
       },
       "table": {
         "deferredDate": "Deferred date",
@@ -1899,6 +1912,9 @@
         "deleted": "Deferred expense deleted.",
         "paid": "Deferred expense paid."
       }
+    },
+    "print": {
+      "title": "Expense record"
     }
   },
   "wallets": {

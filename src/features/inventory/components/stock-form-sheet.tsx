@@ -310,7 +310,7 @@ export function StockFormSheet({
                     <option value="">{t("form.selectProduct")}</option>
                     {products.map((product) => (
                       <option key={product._id} value={product._id}>
-                        {product.productName} · {product.serialNumber}
+                        {product.productName} · {product.productNumber ?? "—"} · {product.serialNumber}
                       </option>
                     ))}
                   </select>
@@ -410,7 +410,7 @@ export function StockFormSheet({
             ) : (
               <div className="space-y-5">
                 <p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
-                  {stock.product_id?.productName ?? t("details.notAvailable")}
+                  {stock.product_id?.productName ?? t("details.notAvailable")} · {stock.product_id?.productNumber ?? "—"}
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <NumberField

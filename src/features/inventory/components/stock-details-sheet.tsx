@@ -32,6 +32,7 @@ export function StockDetailsSheet({
   onDelete,
 }: StockDetailsSheetProps) {
   const t = useTranslations("inventory");
+  const commonT = useTranslations("common");
   const locale = useLocale() === "ar" ? "ar" : "en";
 
   return (
@@ -66,6 +67,12 @@ export function StockDetailsSheet({
               <SheetDescription>{t("details.description")}</SheetDescription>
             </SheetHeader>
             <dl className="grid gap-5 p-6">
+              <Detail
+                label={commonT("productNumber")}
+                value={stock.product_id?.productNumber?.toString() ?? t("details.notAvailable")}
+                dir="ltr"
+                mono
+              />
               <Detail
                 label={t("table.serialNumber")}
                 value={

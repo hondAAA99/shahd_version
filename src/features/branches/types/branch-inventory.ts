@@ -1,6 +1,7 @@
 export type BranchInventoryProduct = {
   _id: string
   productName: string
+  productNumber?: number
   serialNumber: string
   productType?: {
     _id: string
@@ -42,6 +43,7 @@ export type BranchStockTransfer = {
   stockId: {
     _id: string
     productName?: string
+    productNumber?: number
     serialNumber?: string
   }
   quantity: number

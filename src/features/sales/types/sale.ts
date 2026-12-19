@@ -26,6 +26,7 @@ export type SaleDraft = {
 export type SaleReceiptLine = {
   productId: string;
   productName: string;
+  productNumber?: number;
   serialNumber: string;
   quantity: number;
   unitPrice: number;

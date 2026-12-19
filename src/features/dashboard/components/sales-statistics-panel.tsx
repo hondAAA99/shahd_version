@@ -310,6 +310,7 @@ function PaginatedStatisticsList<T>({
 
 export function SalesStatisticsPanel() {
   const t = useTranslations("salesStatistics");
+  const commonT = useTranslations("common");
   const locale = useLocale() as Locale;
   const router = useRouter();
   const { token, isLoading: authLoading } = useAuth();
@@ -569,6 +570,7 @@ export function SalesStatisticsPanel() {
                       >
                         <td className="px-3 py-2 font-medium">
                           {product.productName}
+                          <span className="block text-xs font-normal text-muted-foreground">{commonT("productNumber")}: {product.productNumber ?? "—"}</span>
                         </td>
                         <td className="px-3 py-2">
                           {formatNumber(product.quantitySold, locale)}
@@ -618,6 +620,7 @@ export function SalesStatisticsPanel() {
                     >
                       <td className="px-3 py-2 font-medium">
                         {product.productName}
+                        <span className="block text-xs font-normal text-muted-foreground">{commonT("productNumber")}: {product.productNumber ?? "—"}</span>
                       </td>
                       <td className="px-3 py-2">
                         {formatNumber(product.quantitySold, locale)}

@@ -31,6 +31,7 @@ export type ReceiptPrintData = {
     productId?: string;
     productName?: string;
     serialNumber?: string;
+    productNumber?: number;
     quantity?: number;
     unitPrice?: number;
     lineTotal?: number;
@@ -192,8 +193,15 @@ export function mapReceiptDetails(
     totalAmount: optionalNumber(receipt.price_after_sale),
     items: details.lineItems.map((item) => ({
       productId: getReceiptRelationshipId(item.productId),
-      productName: item.productName,
-      serialNumber: item.serialNumber,
+      productName:
+        item.productName ??
+        (typeof item.productId === "object" ? item.productId?.productName : undefined),
+      serialNumber:
+        item.serialNumber ??
+        (typeof item.productId === "object" ? item.productId?.serialNumber : undefined),
+      productNumber:
+        item.productNumber ??
+        (typeof item.productId === "object" ? item.productId?.productNumber : undefined),
       quantity: item.quantity,
       unitPrice: item.unitPriceAtSale,
       lineTotal: item.lineTotal,

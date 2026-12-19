@@ -13,6 +13,7 @@ import type {
 type ProductListApiItem = {
   _id: string;
   productName: string;
+  productNumber?: number;
   serialNumber: string;
 };
 
@@ -30,6 +31,7 @@ type ProductDetailApiResponse = {
   product: {
     _id: string;
     productName: string;
+    productNumber?: number;
     serialNumber: string;
     productType: {
       _id: string;
@@ -66,6 +68,7 @@ export async function listProducts(
       return {
         _id: detail._id,
         productName: detail.productName,
+        productNumber: detail.productNumber,
         serialNumber: detail.serialNumber,
         productType: detail.productType,
       } satisfies ProductDetail;
@@ -100,6 +103,7 @@ export async function listProductItems(
       (item): ProductListItem => ({
         _id: item._id,
         productName: item.productName,
+        productNumber: item.productNumber,
         serialNumber: item.serialNumber,
       }),
     ),
@@ -120,6 +124,7 @@ export async function getProduct(token: string, id: string): Promise<ProductDeta
   return {
     _id: product._id,
     productName: product.productName,
+    productNumber: product.productNumber,
     serialNumber: product.serialNumber,
     productType: product.productType,
   };

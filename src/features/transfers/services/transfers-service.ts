@@ -114,6 +114,7 @@ export function resolveTransferProduct(
       ...transfer.productId,
       productName: transfer.productId.productName || product?.productName,
       serialNumber: transfer.productId.serialNumber || product?.serialNumber,
+      productNumber: transfer.productId.productNumber ?? product?.productNumber,
     },
   };
 }

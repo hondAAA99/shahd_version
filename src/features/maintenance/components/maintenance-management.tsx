@@ -5,8 +5,9 @@ import { useState } from "react";
 import { MaintenanceOrdersManagement } from "./maintenance-orders-management";
 import { MaintenanceStatisticsPanel } from "./maintenance-statistics-panel";
 import { SparesManagement } from "./spares-management";
+import { MaintenanceCashierDashboard } from "./maintenance-cashier-dashboard";
 
-const sections = ["orders", "statistics", "spares"] as const;
+const sections = ["orders", "cashier", "statistics", "spares"] as const;
 type MaintenanceSection = (typeof sections)[number];
 
 export function MaintenanceManagement() {
@@ -71,6 +72,8 @@ export function MaintenanceManagement() {
       >
         {section === "orders" ? (
           <MaintenanceOrdersManagement />
+        ) : section === "cashier" ? (
+          <MaintenanceCashierDashboard adminMode />
         ) : section === "statistics" ? (
           <MaintenanceStatisticsPanel />
         ) : (

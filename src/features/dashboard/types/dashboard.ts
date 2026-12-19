@@ -30,6 +30,7 @@ export type BranchPerformance = {
 
 export type TopProduct = {
   id: ProductId;
+  productNumber?: number;
   sku: string;
   quantity: number;
   sales: number;

@@ -3,6 +3,7 @@ import type { ProductType } from "@/features/product-types/types/product-type";
 export type ProductListItem = {
   _id: string;
   productName: string;
+  productNumber?: number;
   serialNumber: string;
 };
 

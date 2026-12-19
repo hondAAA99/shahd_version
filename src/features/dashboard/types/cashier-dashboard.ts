@@ -37,6 +37,7 @@ export type CashierReceipt = {
   items?: Array<{
     productId: string;
     productName: string;
+    productNumber?: number;
     serialNumber: string;
     quantity: number;
     unitPrice: number;
