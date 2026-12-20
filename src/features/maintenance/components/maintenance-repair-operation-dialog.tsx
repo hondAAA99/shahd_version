@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClientOnApi } from "@/features/clients/services/clients-api-service";
 import { useAuth } from "@/features/auth/providers/auth-provider";
+import type { Branch } from "@/features/branches/types/branch";
 import type { BranchSalesman } from "@/features/employees/types/employee";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
@@ -24,6 +25,11 @@ type MaintenanceRepairOperationDialogProps = {
   optionsError: string;
   spares: BranchSpare[];
   workers: BranchSalesman[];
+  branches: Branch[];
+  selectedBranchId: string;
+  showBranchSelect: boolean;
+  onBranchChange: (branchId: string) => void;
+  onRetryWorkers: () => void;
   onOpenChange: (open: boolean) => void;
   onRepairCreated: (repairNumber: number) => void;
 };
@@ -52,6 +58,11 @@ export function MaintenanceRepairOperationDialog({
   optionsError,
   spares,
   workers,
+  branches,
+  selectedBranchId,
+  showBranchSelect,
+  onBranchChange,
+  onRetryWorkers,
   onOpenChange,
   onRepairCreated,
 }: MaintenanceRepairOperationDialogProps) {
@@ -122,7 +133,14 @@ export function MaintenanceRepairOperationDialog({
     if (requestInFlight.current) return;
 
     const workerCost = Number(values.workerCost);
-    if (!token || user?.role !== "cashier" || !user.branchId) {
+    const branchId =
+      user?.role === "admin" && showBranchSelect
+        ? selectedBranchId
+        : user?.branchId;
+    const canPerformRepair =
+      user?.role === "cashier" ||
+      (showBranchSelect && user?.role === "admin");
+    if (!token || !canPerformRepair || !branchId) {
       setOperationError(t("sessionExpired"));
       return;
     }
@@ -158,6 +176,7 @@ export function MaintenanceRepairOperationDialog({
     try {
       const result = await createMaintenanceRepair(token, {
         spareId: selectedSpare.id,
+        ...(user?.role === "admin" ? { branchId } : {}),
         worker_cost: workerCost,
         workerId: selectedWorker._id,
         clientPhoneNumber: values.clientPhoneNumber.trim(),
@@ -341,11 +360,36 @@ export function MaintenanceRepairOperationDialog({
                   </p>
                 )}
                 {optionsError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {optionsError}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p role="alert" className="text-sm text-destructive">
+                      {optionsError}
+                    </p>
+                    <Button type="button" variant="outline" onClick={onRetryWorkers}>
+                      {t("actions.retry")}
+                    </Button>
+                  </div>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
+                  {showBranchSelect && (
+                    <SelectField
+                      id="maintenance-repair-branch"
+                      label={t("fields.branch")}
+                      placeholder={t("selectBranch")}
+                      value={selectedBranchId}
+                      disabled={isLoadingOptions || branches.length === 0}
+                      onChange={(branchId) => {
+                        update("spareId", "");
+                        update("workerId", "");
+                        onBranchChange(branchId);
+                      }}
+                    >
+                      {branches.map((branch) => (
+                        <option key={branch._id} value={branch._id}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
                   <SelectField
                     id="maintenance-repair-spare"
                     label={t("fields.spareName")}

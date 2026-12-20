@@ -53,6 +53,7 @@ export type MaintenanceRepairClient = {
 
 export type CreateMaintenanceRepairRequest = {
   spareId: string;
+  branchId?: string;
   worker_cost: number;
   workerId: string;
   clientPhoneNumber: string;

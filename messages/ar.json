@@ -435,6 +435,7 @@
     "dialogTitle": "تنفيذ إصلاح",
     "dialogDescription": "أدخل تفاصيل الإصلاح ثم أكّد العملية.",
     "optionsLoading": "جارٍ تحميل قطع غيار الفرع وعمال الصيانة…",
+    "selectBranch": "اختر فرعًا",
     "selectSpare": "اختر قطعة غيار",
     "selectWorker": "اختر عاملًا",
     "sparesUnavailable": "لا تتوفر خيارات لقطع الغيار.",
@@ -464,6 +465,7 @@
       "allStatuses": "جميع الحالات"
     },
     "fields": {
+      "branch": "الفرع",
       "cost": "تكلفة قطعة الغيار",
       "spareName": "اسم قطعة الغيار",
       "workerCost": "تكلفة العامل",

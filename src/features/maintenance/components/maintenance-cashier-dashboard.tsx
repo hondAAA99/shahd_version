@@ -8,6 +8,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/list-value-badge";
 import { useAuth } from "@/features/auth/providers/auth-provider";
+import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
+import type { Branch } from "@/features/branches/types/branch";
 import { listBranchWorkers } from "@/features/employees/services/employees-api-service";
 import type { BranchSalesman } from "@/features/employees/types/employee";
 import { useRouter } from "@/i18n/navigation";
@@ -40,6 +42,12 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
   const [repairPage, setRepairPage] = useState<MaintenanceRepairPage | null>(null);
   const [spares, setSpares] = useState<BranchSpare[]>([]);
   const [workers, setWorkers] = useState<BranchSalesman[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState("");
+  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
+  const [isLoadingWorkers, setIsLoadingWorkers] = useState(false);
+  const [workersError, setWorkersError] = useState("");
+  const workerRequestId = useRef(0);
   const [listState, setListState] = useState<LoadState>("loading");
   const [optionsState, setOptionsState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState("");
@@ -86,13 +94,9 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
       setOptionsState("loading");
       setOptionsError("");
       try {
-        const [nextSpares, nextWorkers] = await Promise.all([
-          listAllBranchSpares(token, user.role === "cashier" ? { branchId: user.branchId } : {}),
-          listBranchWorkers(token, "maintenance-worker"),
-        ]);
+        const nextSpares = await listAllBranchSpares(token, user.role === "cashier" ? { branchId: user.branchId } : {});
         if (!active) return;
         setSpares(nextSpares);
-        setWorkers(nextWorkers);
         setOptionsState("ready");
       } catch (error: unknown) {
         if (!active) return;
@@ -248,6 +252,73 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
     delivery: t("actions.deliver"),
   };
 
+  async function loadRepairWorkers(branchId: string) {
+    const requestId = ++workerRequestId.current;
+    if (!token || !branchId) {
+      setWorkers([]);
+      setWorkersError("");
+      setIsLoadingWorkers(false);
+      return;
+    }
+    setIsLoadingWorkers(true);
+    setWorkersError("");
+    try {
+      const nextWorkers = await listBranchWorkers(
+        token,
+        "maintenance-worker",
+        branchId,
+      );
+      if (requestId === workerRequestId.current) setWorkers(nextWorkers);
+    } catch (error: unknown) {
+      if (requestId !== workerRequestId.current) return;
+      if (error instanceof ApiClientError && error.status === 401) {
+        router.replace("/access-denied");
+      }
+      setWorkers([]);
+      setWorkersError(t("optionsError"));
+    } finally {
+      if (requestId === workerRequestId.current) setIsLoadingWorkers(false);
+    }
+  }
+
+  async function openRepairDialog() {
+    setFeedback("");
+    setIsRepairDialogOpen(true);
+    setWorkers([]);
+    setWorkersError("");
+
+    if (adminMode) {
+      if (!token) return;
+      setIsLoadingBranches(true);
+      try {
+        const nextBranches = await listBranchesFromApi(token);
+        setBranches(nextBranches);
+        const initialBranchId = nextBranches.some(
+          (branch) => branch._id === selectedBranchId,
+        )
+          ? selectedBranchId
+          : nextBranches[0]?._id ?? "";
+        setSelectedBranchId(initialBranchId);
+        if (initialBranchId) await loadRepairWorkers(initialBranchId);
+      } catch (error: unknown) {
+        if (error instanceof ApiClientError && error.status === 401) {
+          router.replace("/access-denied");
+        }
+        setWorkersError(t("optionsError"));
+      } finally {
+        setIsLoadingBranches(false);
+      }
+      return;
+    }
+
+    if (user?.branchId) await loadRepairWorkers(user.branchId);
+  }
+
+  function handleBranchChange(branchId: string) {
+    setSelectedBranchId(branchId);
+    void loadRepairWorkers(branchId);
+  }
+
   return (
     <div className="mx-auto w-full max-w-[90rem] space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
@@ -258,10 +329,7 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
         <Button
           type="button"
           size="lg"
-          onClick={() => {
-            setFeedback("");
-            setIsRepairDialogOpen(true);
-          }}
+          onClick={() => void openRepairDialog()}
         >
           {t("actions.performRepair")}
         </Button>
@@ -505,10 +573,21 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
 
       <MaintenanceRepairOperationDialog
         open={isRepairDialogOpen}
-        isLoadingOptions={optionsState === "loading"}
-        optionsError={optionsError}
-        spares={spares}
+        isLoadingOptions={optionsState === "loading" || isLoadingBranches || isLoadingWorkers}
+        optionsError={workersError || optionsError}
+        spares={adminMode && selectedBranchId
+          ? spares.filter((spare) => spare.branchId === selectedBranchId)
+          : spares}
         workers={workers}
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        showBranchSelect={adminMode}
+        onBranchChange={handleBranchChange}
+        onRetryWorkers={() => {
+          const branchId = adminMode ? selectedBranchId : user?.branchId;
+          if (adminMode) void openRepairDialog();
+          else if (branchId) void loadRepairWorkers(branchId);
+        }}
         onOpenChange={setIsRepairDialogOpen}
         onRepairCreated={(repairNumber) => {
           setFeedback(

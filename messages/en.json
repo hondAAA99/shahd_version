@@ -435,6 +435,7 @@
     "dialogTitle": "Perform repair",
     "dialogDescription": "Enter the repair details, then confirm the operation.",
     "optionsLoading": "Loading branch spares and maintenance workers…",
+    "selectBranch": "Select a branch",
     "selectSpare": "Select a spare",
     "selectWorker": "Select a worker",
     "sparesUnavailable": "No spare options are available.",
@@ -464,6 +465,7 @@
       "allStatuses": "All statuses"
     },
     "fields": {
+      "branch": "Branch",
       "cost": "Spare cost",
       "spareName": "Spare name",
       "workerCost": "Worker cost",

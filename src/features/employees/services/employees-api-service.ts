@@ -63,11 +63,12 @@ export type BranchWorkerType = "salesMan" | "maintenance-worker";
 export async function listBranchWorkers(
   token: string,
   worker: BranchWorkerType,
+  branchId?: string,
 ): Promise<BranchSalesman[]> {
   return apiClient.get<BranchSalesman[]>("/branch/workers", {
     token,
     cache: "no-store",
-    params: { worker },
+    params: { worker, ...(branchId ? { branchId } : {}) },
   });
 }
 

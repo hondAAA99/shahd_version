@@ -66,7 +66,7 @@ export default async function LocaleLayout({
       className={`${geistSans.variable} ${geistMono.variable}`}
       suppressHydrationWarning
     >
-      <body>
+      <body suppressHydrationWarning>
         <NextIntlClientProvider locale={locale} formats={intlFormats} messages={messages}>
           <ThemeProvider
             attribute="class"
