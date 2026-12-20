@@ -2,10 +2,15 @@
 
 import { LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/features/auth/providers/auth-provider";
+import { listBranchSafesFromApi } from "@/features/branches/services/branches-api-service";
+import type { BranchSafe } from "@/features/branches/types/branch";
+import { useRouter } from "@/i18n/navigation";
+import { ApiClientError } from "@/lib/api-client";
 import type { Locale } from "@/i18n/routing";
 import type { CashierReceipt } from "../types/cashier-dashboard";
 import type { SalePaymentChoice } from "@/features/sales/services/sales-api-service";
@@ -14,6 +19,7 @@ export type ReceiptConfirmationValues = {
   clientName: string;
   clientPhoneNumber: string;
   discountPercentage: string;
+  safeId: string;
   paymentMethod: SalePaymentChoice;
   comments: string;
 };
@@ -36,6 +42,8 @@ export function CashierReceiptConfirmationDialog({
   onConfirm,
 }: CashierReceiptConfirmationDialogProps) {
   const t = useTranslations("cashierDashboard");
+  const router = useRouter();
+  const { token } = useAuth();
   const [clientName, setClientName] = useState(receipt?.clientName ?? "");
   const [clientPhoneNumber, setClientPhoneNumber] = useState(
     receipt?.clientPhoneNumber ?? "",
@@ -46,14 +54,59 @@ export function CashierReceiptConfirmationDialog({
   const [paymentMethod, setPaymentMethod] =
     useState<SalePaymentChoice>("cash");
   const [comments, setComments] = useState(receipt?.comments ?? "");
+  const [branchSafes, setBranchSafes] = useState<BranchSafe[]>([]);
+  const [safeId, setSafeId] = useState("");
+  const [safesLoadState, setSafesLoadState] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
+  const [safesLoadError, setSafesLoadError] = useState("");
+  const [safesRetry, setSafesRetry] = useState(0);
+  const activeReceiptId = receipt?._id;
+
+  useEffect(() => {
+    if (!activeReceiptId) return;
+
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      setSafeId("");
+      setBranchSafes([]);
+      setSafesLoadError("");
+      if (!token) {
+        setSafesLoadState("error");
+        setSafesLoadError(t("confirmDialog.safesLoadError"));
+        return;
+      }
+
+      setSafesLoadState("loading");
+      try {
+        const safes = await listBranchSafesFromApi(token);
+        if (!active) return;
+        setBranchSafes(safes);
+        setSafesLoadState("ready");
+      } catch (error: unknown) {
+        if (!active) return;
+        if (error instanceof ApiClientError && error.status === 401) {
+          router.replace("/access-denied");
+        }
+        setSafesLoadError(t("confirmDialog.safesLoadError"));
+        setSafesLoadState("error");
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [activeReceiptId, router, safesRetry, t, token]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!receipt) return;
+    if (!receipt || !safeId || safesLoadState !== "ready") return;
     onConfirm({
       clientName: clientName.trim(),
       clientPhoneNumber: clientPhoneNumber.trim(),
       discountPercentage: discountPercentage.trim(),
+      safeId,
       paymentMethod,
       comments: comments.trim(),
     });
@@ -153,6 +206,56 @@ export function CashierReceiptConfirmationDialog({
                 </select>
               </div>
               <div className="space-y-2 sm:col-span-2">
+                <label htmlFor="cashier-receipt-safe" className="text-sm font-medium">
+                  {t("confirmDialog.safe")}
+                </label>
+                <select
+                  id="cashier-receipt-safe"
+                  required
+                  value={safeId}
+                  disabled={
+                    isSubmitting ||
+                    safesLoadState !== "ready" ||
+                    branchSafes.length === 0
+                  }
+                  onChange={(event) => setSafeId(event.currentTarget.value)}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                >
+                  <option value="">{t("confirmDialog.selectSafe")}</option>
+                  {branchSafes.map((safe) => (
+                    <option key={safe._id} value={safe._id}>
+                      {safe.name}
+                    </option>
+                  ))}
+                </select>
+                {safesLoadState === "loading" && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {t("confirmDialog.safesLoading")}
+                  </p>
+                )}
+                {safesLoadState === "error" && (
+                  <div className="flex items-center justify-between gap-3">
+                    <p role="alert" className="text-sm text-destructive">
+                      {safesLoadError}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isSubmitting}
+                      onClick={() => setSafesRetry((count) => count + 1)}
+                    >
+                      {t("confirmDialog.retrySafes")}
+                    </Button>
+                  </div>
+                )}
+                {safesLoadState === "ready" && branchSafes.length === 0 && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {t("confirmDialog.safesEmpty")}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2 sm:col-span-2">
                 <label htmlFor="cashier-receipt-comments" className="text-sm font-medium">
                   {t("confirmDialog.comments")}
                 </label>
@@ -180,7 +283,16 @@ export function CashierReceiptConfirmationDialog({
               >
                 {t("confirmDialog.cancel")}
               </Button>
-              <Button type="submit" disabled={!receipt || isSubmitting}>
+              <Button
+                type="submit"
+                disabled={
+                  !receipt ||
+                  isSubmitting ||
+                  safesLoadState !== "ready" ||
+                  branchSafes.length === 0 ||
+                  !safeId
+                }
+              >
                 {isSubmitting ? (
                   <>
                     <LoaderCircle aria-hidden="true" className="animate-spin" />

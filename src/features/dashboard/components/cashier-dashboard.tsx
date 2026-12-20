@@ -398,6 +398,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
     try {
       await confirmSale(token, {
         receiptId: confirmingReceipt._id,
+        safeId: values.safeId,
         paymentMethod: values.paymentMethod,
         desiredSalePercentage: values.discountPercentage,
         clientData: {

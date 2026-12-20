@@ -43,6 +43,7 @@ type BackendPaymentMethod = "CASH" | "E-PAYMENT";
 
 export type ConfirmSaleRequest = {
   receiptId: string;
+  safeId: string;
   paymentMethod: BackendPaymentMethod;
   desiredSalePercentage: string;
   clientData: {

@@ -1357,6 +1357,12 @@
       "clientPhone": "Client phone number",
       "discount": "Discount percentage",
       "paymentMethod": "Payment method",
+      "safe": "Branch safe",
+      "selectSafe": "Select a branch safe",
+      "safesLoading": "Loading branch safes…",
+      "safesLoadError": "Branch safes could not be loaded.",
+      "safesEmpty": "No safes are configured for this branch.",
+      "retrySafes": "Retry",
       "comments": "Comments (optional)",
       "cancel": "Keep pending",
       "confirm": "Confirm receipt",
@@ -1467,6 +1473,12 @@
     "desiredDiscount": "Desired discount percentage",
     "comments": "Comments (optional)",
     "paymentMethod": "Payment method",
+    "safe": "Branch safe",
+    "selectSafe": "Select a branch safe",
+    "safesLoading": "Loading branch safes…",
+    "safesLoadError": "Branch safes could not be loaded.",
+    "safesEmpty": "No safes are configured for this branch.",
+    "retrySafes": "Retry",
     "selectPaymentMethod": "Select payment method",
     "notAvailable": "Not available",
     "operationError": "The sale request could not be completed. Try again.",
@@ -1523,7 +1535,8 @@
       "quantityInvalid": "Each quantity must be a positive whole number.",
       "discountInvalid": "Enter a valid discount percentage of zero or more.",
       "discountTooHigh": "The discount cannot exceed the allowed {percentage}% for this receipt.",
-      "paymentRequired": "Select a payment method."
+      "paymentRequired": "Select a payment method.",
+      "safeRequired": "Select a safe for this sale."
     },
     "feedback": {
       "completed": "Sale confirmed successfully for receipt {reference}."

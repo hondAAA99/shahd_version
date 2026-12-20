@@ -200,6 +200,7 @@ when that configured base URL includes the `/api/v1` prefix.
 | Authorization: raw JWT in `Authorization` | Uses the same raw-token API-client behavior as Process Sale. | **Already supported** |
 | Admin and cashier access | The API contract allows both roles, and the frontend now permits either role to confirm a processed sale. | **Supported** |
 | `receiptId` from Process Sale response | Uses `processedSale.receiptId`. | **Already supported** |
+| `safeId` | Selected from safes loaded for the sale's branch and sent to confirmation; backend verifies the safe belongs to the receipt branch and stores its ObjectId on the receipt. | **Implemented** |
 | `paymentMethod: "CASH" \| "E-PAYMENT"` | Component choices are `"cash"`/`"wallet"` and service maps them to the required uppercase values. | **Already supported**, though “wallet” is a UI label rather than the contract term “E-PAYMENT” |
 | `desiredSalePercentage` as string | Component state and request type are strings; trimmed string is sent. | **Already supported** |
 | Discount not above `allowed_sale_perc` | UI checks only finite and nonnegative; does not enforce the process response cap. | **Requires modification** |

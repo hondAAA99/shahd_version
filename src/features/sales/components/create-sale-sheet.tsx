@@ -25,8 +25,11 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { createClientOnApi } from "@/features/clients/services/clients-api-service";
 import type { BranchInventoryPage } from "@/features/branches/types/branch-inventory";
-import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
-import type { Branch } from "@/features/branches/types/branch";
+import {
+  listBranchesFromApi,
+  listBranchSafesFromApi,
+} from "@/features/branches/services/branches-api-service";
+import type { Branch, BranchSafe } from "@/features/branches/types/branch";
 import { listBranchInventory } from "@/features/branches/services/branch-inventory-service";
 import {
   listAllEmployeesFromApi,
@@ -138,7 +141,13 @@ export function CreateSaleSheet({
   const [productsState, setProductsState] = useState<LookupState>("loading");
   const [productsError, setProductsError] = useState("");
   const [productsRetry, setProductsRetry] = useState(0);
+  const [branchSafes, setBranchSafes] = useState<BranchSafe[]>([]);
+  const [branchSafesState, setBranchSafesState] =
+    useState<LookupState>("loading");
+  const [branchSafesError, setBranchSafesError] = useState("");
+  const [branchSafesRetry, setBranchSafesRetry] = useState(0);
   const [salesmanId, setSalesmanId] = useState("");
+  const [safeId, setSafeId] = useState("");
   const [lineItems, setLineItems] = useState<SaleLineItemRequest[]>([]);
   const [productSearch, setProductSearch] = useState("");
   const [selectedProductId, setSelectedProductId] = useState("");
@@ -195,6 +204,53 @@ export function CreateSaleSheet({
     });
     return () => { active = false; };
   }, [branchId, isAdmin, open, requestErrorMessage, t, token]);
+
+  useEffect(() => {
+    if (!open || isDeferredMode) return;
+
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      setBranchSafes([]);
+      setSafeId("");
+      setBranchSafesError("");
+
+      if (!token) {
+        setBranchSafesState("error");
+        setBranchSafesError(t("sessionExpired"));
+        return;
+      }
+      if (!saleBranchId) {
+        setBranchSafesState("error");
+        setBranchSafesError(t("validation.branchRequired"));
+        return;
+      }
+
+      setBranchSafesState("loading");
+      try {
+        const result = await listBranchSafesFromApi(token, saleBranchId);
+        if (!active) return;
+        setBranchSafes(result);
+        setBranchSafesState("ready");
+      } catch (error) {
+        if (!active) return;
+        setBranchSafesError(requestErrorMessage(error, t("safesLoadError")));
+        setBranchSafesState("error");
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    isDeferredMode,
+    open,
+    requestErrorMessage,
+    saleBranchId,
+    branchSafesRetry,
+    t,
+    token,
+  ]);
 
   function showRequestError(error: unknown) {
     setOperationError(requestErrorMessage(error, t("operationError")));
@@ -310,6 +366,9 @@ export function CreateSaleSheet({
   );
   const selectedSalesman = salesmen.find(
     (salesman) => salesman._id === salesmanId,
+  );
+  const selectedSafe = branchSafes.find(
+    (safe) => safe._id === safeId && safe.branchId === saleBranchId,
   );
   const salesmenLoadState = open && !token ? "error" : salesmenState;
   const salesmenLoadError =
@@ -519,6 +578,14 @@ export function CreateSaleSheet({
       setValidationError(t("validation.employeeUnavailable"));
       return;
     }
+    if (branchSafesState !== "ready") {
+      setOperationError(branchSafesError || t("safesLoadError"));
+      return;
+    }
+    if (!selectedSafe) {
+      setValidationError(t("validation.safeRequired"));
+      return;
+    }
     if (!clientPhoneNumber.trim()) {
       setValidationError(t("validation.clientPhoneRequired"));
       return;
@@ -551,6 +618,7 @@ export function CreateSaleSheet({
     try {
       await confirmSale(token, {
         receiptId: processedSale.receiptId,
+        safeId: selectedSafe._id,
         paymentMethod,
         desiredSalePercentage: desiredSalePercentage.trim(),
         clientData: {
@@ -588,6 +656,7 @@ export function CreateSaleSheet({
   function resetWorkflow() {
     setStep("build");
     setSalesmanId("");
+    setSafeId("");
     setLineItems([]);
     setProductSearch("");
     setSelectedProductId("");
@@ -1389,6 +1458,72 @@ export function CreateSaleSheet({
                                 </p>
                               )}
                             </div>
+                              <div className="space-y-2 sm:col-span-2">
+                                <label
+                                  htmlFor="sale-safe-id"
+                                  className="text-sm font-medium"
+                                >
+                                  {t("safe")}
+                                </label>
+                                <select
+                                  id="sale-safe-id"
+                                  value={safeId}
+                                  required
+                                  disabled={
+                                    branchSafesState !== "ready" ||
+                                    branchSafes.length === 0 ||
+                                    isConfirming ||
+                                    confirmOutcomeUncertain
+                                  }
+                                  onChange={(event) => {
+                                    setSafeId(event.currentTarget.value);
+                                    setValidationError("");
+                                    setOperationError("");
+                                  }}
+                                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                                >
+                                  <option value="">{t("selectSafe")}</option>
+                                  {branchSafes.map((safe) => (
+                                    <option key={safe._id} value={safe._id}>
+                                      {safe.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                {branchSafesState === "loading" && (
+                                  <p role="status" className="text-sm text-muted-foreground">
+                                    {t("safesLoading")}
+                                  </p>
+                                )}
+                                {branchSafesState === "error" && (
+                                  <div className="flex items-center justify-between gap-3">
+                                    <p role="alert" className="text-sm text-destructive">
+                                      {branchSafesError || t("safesLoadError")}
+                                    </p>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() =>
+                                        setBranchSafesRetry((count) => count + 1)
+                                      }
+                                    >
+                                      {t("retrySafes")}
+                                    </Button>
+                                  </div>
+                                )}
+                                {branchSafesState === "ready" &&
+                                  branchSafes.length === 0 && (
+                                    <p role="alert" className="text-sm text-destructive">
+                                      {t("safesEmpty")}
+                                    </p>
+                                  )}
+                                {validationError ===
+                                  t("validation.safeRequired") && (
+                                  <p role="alert" className="text-sm text-destructive">
+                                    {validationError}
+                                  </p>
+                                )}
+                              </div>
                             <div className="space-y-2">
                               <label
                                 htmlFor="sale-payment-method"

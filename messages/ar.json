@@ -1356,6 +1356,12 @@
       "clientPhone": "رقم هاتف العميل",
       "discount": "نسبة الخصم",
       "paymentMethod": "طريقة الدفع",
+      "safe": "خزينة الفرع",
+      "selectSafe": "اختر خزينة الفرع",
+      "safesLoading": "جارٍ تحميل خزائن الفرع…",
+      "safesLoadError": "تعذّر تحميل خزائن الفرع.",
+      "safesEmpty": "لا توجد خزائن مضافة لهذا الفرع.",
+      "retrySafes": "إعادة المحاولة",
       "comments": "ملاحظات (اختياري)",
       "cancel": "إبقاء الإيصال معلّقًا",
       "confirm": "تأكيد الإيصال",
@@ -1466,6 +1472,12 @@
     "desiredDiscount": "نسبة الخصم المطلوبة",
     "comments": "ملاحظات (اختياري)",
     "paymentMethod": "طريقة الدفع",
+    "safe": "خزينة الفرع",
+    "selectSafe": "اختر خزينة الفرع",
+    "safesLoading": "جارٍ تحميل خزائن الفرع…",
+    "safesLoadError": "تعذّر تحميل خزائن الفرع.",
+    "safesEmpty": "لا توجد خزائن مضافة لهذا الفرع.",
+    "retrySafes": "إعادة المحاولة",
     "selectPaymentMethod": "اختر طريقة الدفع",
     "notAvailable": "غير متوفر",
     "operationError": "تعذّر إكمال طلب البيع. حاول مرة أخرى.",
@@ -1522,7 +1534,8 @@
       "quantityInvalid": "يجب أن تكون كل كمية عددًا صحيحًا موجبًا.",
       "discountInvalid": "أدخل نسبة خصم صالحة لا تقل عن صفر.",
       "discountTooHigh": "يجب ألا يتجاوز الخصم النسبة المسموح بها لهذا الإيصال ({percentage}٪).",
-      "paymentRequired": "اختر طريقة الدفع."
+      "paymentRequired": "اختر طريقة الدفع.",
+      "safeRequired": "اختر خزينة لهذه العملية."
     },
     "feedback": {
       "completed": "تم تأكيد البيع بنجاح للإيصال {reference}."
