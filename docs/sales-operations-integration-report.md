@@ -167,7 +167,7 @@ when that configured base URL includes the `/api/v1` prefix.
 |---|---|---|
 | Method and endpoint `POST /api/v1/sales/process` | `processSale` calls `apiClient.post("/sales/process", ...)`; final URL depends on configured base URL. | **Unclear / requires verification** |
 | Authorization: raw JWT in `Authorization` | API service passes `token`; `apiClient` sets `Authorization` to that exact value without prepending an authorization scheme. | **Already supported** |
-| No `branchId` in body; backend derives branch from token | No branch ID is added to the process request body. The UI does require `user.branchId` locally. | **Already supported** |
+| `branchId` for the selected/authenticated branch | The frontend now adds the resolved branch ID to regular and deferred process request bodies. Current backend documentation says regular processing derives branch from the token and does not accept this field. | **Frontend implemented; backend contract requires verification** |
 | `employeeId` | Sent from `salesmanId`, initialized to authenticated cashier's `user.id`; only that user can be selected. | **Already supported**, if backend `employeeId` means the authenticated cashier; otherwise **unclear** |
 | `client_phone_number` | Same snake-case property is sent from the required phone input. | **Already supported** |
 | `lineItems` | Array is sent. | **Already supported** |
@@ -198,6 +198,7 @@ when that configured base URL includes the `/api/v1` prefix.
 |---|---|---|
 | Method and endpoint `POST /api/v1/sales/confirm` | `confirmSale` calls `apiClient.post("/sales/confirm", ...)`; final URL depends on configured base URL. | **Unclear / requires verification** |
 | Authorization: raw JWT in `Authorization` | Uses the same raw-token API-client behavior as Process Sale. | **Already supported** |
+| Admin and cashier access | The API contract allows both roles, and the frontend now permits either role to confirm a processed sale. | **Supported** |
 | `receiptId` from Process Sale response | Uses `processedSale.receiptId`. | **Already supported** |
 | `paymentMethod: "CASH" \| "E-PAYMENT"` | Component choices are `"cash"`/`"wallet"` and service maps them to the required uppercase values. | **Already supported**, though “wallet” is a UI label rather than the contract term “E-PAYMENT” |
 | `desiredSalePercentage` as string | Component state and request type are strings; trimmed string is sent. | **Already supported** |

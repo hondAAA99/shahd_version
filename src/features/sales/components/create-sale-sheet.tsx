@@ -123,6 +123,7 @@ export function CreateSaleSheet({
   const { token, user } = useAuth();
   const isDeferredMode = mode === "deferred";
   const isAdmin = user?.role === "admin";
+  const canCreateSale = isAdmin || user?.role === "cashier";
   const [saleBranches, setSaleBranches] = useState<Branch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState(branchId ?? "");
   const [branchLoadState, setBranchLoadState] = useState<LookupState>("loading");
@@ -212,11 +213,7 @@ export function CreateSaleSheet({
         setSalesmenError(
           !token
             ? t("sessionExpired")
-            : t(
-                isDeferredMode
-                  ? "validation.branchRequired"
-                  : "validation.employeeUnavailable",
-              ),
+            : t("validation.branchRequired"),
         );
         return;
       }
@@ -268,11 +265,7 @@ export function CreateSaleSheet({
         setProductsError(
           !token
             ? t("sessionExpired")
-            : t(
-                isDeferredMode
-                  ? "validation.branchRequired"
-                  : "validation.employeeUnavailable",
-              ),
+            : t("validation.branchRequired"),
         );
         return;
       }
@@ -327,11 +320,7 @@ export function CreateSaleSheet({
     open && !token
       ? t("sessionExpired")
       : open && !saleBranchId
-        ? t(
-            isDeferredMode
-              ? "validation.branchRequired"
-              : "validation.employeeUnavailable",
-          )
+        ? t("validation.branchRequired")
         : productsError;
 
   function addLineItem() {
@@ -386,7 +375,6 @@ export function CreateSaleSheet({
     event.preventDefault();
     if (requestInFlight.current) return;
 
-    const canCreateSale = user?.role === "cashier" || user?.role === "admin";
     if (!token || !canCreateSale) {
       setValidationError(
         isDeferredMode
@@ -448,6 +436,7 @@ export function CreateSaleSheet({
       const request = {
         employeeId: salesmanId,
         client_phone_number: clientPhoneNumber.trim(),
+        branchId: saleBranchId,
         lineItems: lineItems.map((item) => ({
           productId: item.productId,
           productQuantity: String(Number(item.productQuantity)),
@@ -455,19 +444,9 @@ export function CreateSaleSheet({
       };
       let result: ProcessSaleResponse;
       if (isDeferredMode) {
-        if (!saleBranchId) {
-          setValidationError(t("validation.branchRequired"));
-          return;
-        }
-        result = await processDeferredSale(token, {
-          ...request,
-          branchId: saleBranchId,
-        });
+        result = await processDeferredSale(token, request);
       } else {
-        result = await processSale(token, {
-          ...request,
-          ...(user?.role === "admin" && saleBranchId ? { branchId: saleBranchId } : {}),
-        });
+        result = await processSale(token, request);
       }
       setProcessedSale(result);
       const responseClientName = result.clientData.name?.trim() ?? "";
@@ -536,7 +515,7 @@ export function CreateSaleSheet({
       return;
     }
 
-    if (!token || user?.role !== "cashier" || !salesmanId) {
+    if (!token || !canCreateSale || !salesmanId) {
       setValidationError(t("validation.employeeUnavailable"));
       return;
     }

@@ -14,7 +14,7 @@ export type ProcessSaleRequest = {
   client_phone_number: string;
   lineItems: SaleLineItemRequest[];
   client_name?: string;
-  branchId?: string;
+  branchId: string;
 };
 
 export type ProcessSaleItem = {
@@ -221,7 +221,7 @@ export async function processSale(
 
 export async function processDeferredSale(
   token: string,
-  request: ProcessSaleRequest & { branchId: string },
+  request: ProcessSaleRequest,
 ): Promise<ProcessSaleResponse> {
   return apiClient.post<ProcessSaleResponse>(
     "/sales/deferred/process",

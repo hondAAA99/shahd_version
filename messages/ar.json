@@ -1510,12 +1510,12 @@
       "receiptPrice": "سعر الإيصال"
     },
     "validation": {
-      "employeeUnavailable": "جلسة أمين الصندوق المصادق عليها غير متاحة.",
+      "employeeUnavailable": "جلسة المسؤول أو أمين الصندوق المصادق عليها غير متاحة.",
       "salesmanRequired": "اختر الموظف المسؤول عن البيع.",
       "salesmanUnavailable": "مندوب المبيعات المحدد لم يعد متاحًا. أعد تحميل القائمة.",
       "clientPhoneRequired": "أدخل رقم هاتف العميل.",
       "clientNameRequired": "أدخل اسم العميل.",
-      "branchRequired": "اختر فرعًا لعملية البيع الآجلة.",
+      "branchRequired": "اختر فرعًا لعملية البيع.",
       "productRequired": "اختر منتجًا.",
       "itemsRequired": "أضف منتجًا واحدًا على الأقل.",
       "duplicateProduct": "هذا المنتج مضاف بالفعل.",

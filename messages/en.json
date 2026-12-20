@@ -1511,12 +1511,12 @@
       "receiptPrice": "Receipt price"
     },
     "validation": {
-      "employeeUnavailable": "Your authenticated cashier session is unavailable.",
+      "employeeUnavailable": "Your authenticated administrator or cashier session is unavailable.",
       "salesmanRequired": "Select the responsible employee.",
       "salesmanUnavailable": "The selected salesman is no longer available. Reload the list.",
       "clientPhoneRequired": "Enter the client's phone number.",
       "clientNameRequired": "Enter the client's name.",
-      "branchRequired": "Select a branch for this deferred sale.",
+      "branchRequired": "Select a branch for this sale.",
       "productRequired": "Select a product.",
       "itemsRequired": "Add at least one product.",
       "duplicateProduct": "This product is already in the sale.",
