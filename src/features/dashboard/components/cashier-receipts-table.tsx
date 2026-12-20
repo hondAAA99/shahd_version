@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, Eye, Printer, ReceiptText } from "lucide-react";
+import { Ban, Check, Eye, Printer, ReceiptText, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,6 +28,7 @@ type CashierReceiptsTableProps = {
   printingReceiptId: string | null;
   confirmingReceiptId: string | null;
   cancelingReceiptId: string | null;
+  refundingReceiptId: string | null;
   filterValues: CashierReceiptFilters;
   employees: BranchSalesman[];
   employeeLoadState: "loading" | "ready" | "error";
@@ -37,6 +38,7 @@ type CashierReceiptsTableProps = {
   onPrint: (receipt: CashierReceipt) => void;
   onConfirm: (receipt: CashierReceipt) => void;
   onCancel: (receipt: CashierReceipt) => void;
+  onRefund: (receipt: CashierReceipt) => void;
   onFiltersChange: (filters: CashierReceiptFilters) => void;
   onClearFilters: () => void;
   onRetryEmployees: () => void;
@@ -54,6 +56,7 @@ export function CashierReceiptsTable({
   printingReceiptId,
   confirmingReceiptId,
   cancelingReceiptId,
+  refundingReceiptId,
   filterValues,
   employees,
   employeeLoadState,
@@ -63,6 +66,7 @@ export function CashierReceiptsTable({
   onPrint,
   onConfirm,
   onCancel,
+  onRefund,
   onFiltersChange,
   onClearFilters,
   onRetryEmployees,
@@ -344,6 +348,22 @@ export function CashierReceiptsTable({
                             <Ban aria-hidden="true" />
                           </Button>
                         </>
+                      )}
+                      {(receipt.status === "paid" ||
+                        receipt.status === "refunded") && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("receipts.refundActionNamed", {
+                            reference: receipt.referenceNumber,
+                          })}
+                          title={t("receipts.refundAction")}
+                          disabled={refundingReceiptId !== null}
+                          onClick={() => onRefund(receipt)}
+                        >
+                          <RotateCcw aria-hidden="true" />
+                        </Button>
                       )}
                       <Button
                         type="button"

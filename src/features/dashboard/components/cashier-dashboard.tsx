@@ -31,6 +31,7 @@ import {
   confirmSale,
   getReceiptDetails,
   listReceipts,
+  type ReceiptApiDocument,
   type ReceiptPage,
 } from "@/features/sales/services/sales-api-service";
 import {
@@ -55,6 +56,7 @@ import {
 } from "./cashier-receipt-confirmation-dialog";
 import { CashierReceiptCancellationDialog } from "./cashier-receipt-cancellation-dialog";
 import { DeferredSalesSection } from "@/features/sales/components/deferred-sales-section";
+import { SalesReceiptRefundSheet } from "@/features/sales/components/sales-receipt-refund-sheet";
 
 type CashierDashboardProps = {
   locale: Locale;
@@ -99,6 +101,8 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
   const [viewingReceipt, setViewingReceipt] = useState<CashierReceipt | null>(
     null,
   );
+  const [refundingReceipt, setRefundingReceipt] =
+    useState<ReceiptApiDocument | null>(null);
   const [receiptPage, setReceiptPage] = useState<CashierReceiptPage | null>(
     null,
   );
@@ -597,6 +601,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
               cancelingReceiptId={
                 cancelingReceiptId ?? cancelingReceipt?._id ?? null
               }
+              refundingReceiptId={refundingReceipt?._id ?? null}
               locale={locale}
               filterValues={receiptFilters}
               employees={receiptEmployees}
@@ -616,6 +621,13 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
               onCancel={(receipt) => {
                 setReceiptActionError("");
                 setCancelingReceipt(receipt);
+              }}
+              onRefund={(receipt) => {
+                setRefundingReceipt({
+                  _id: receipt._id,
+                  receiptNumber: receipt.referenceNumber,
+                  ...(receipt.branchId ? { branchId: receipt.branchId } : {}),
+                });
               }}
               onRetry={() => setReceiptRetryCount((count) => count + 1)}
               onPageChange={setReceiptPageNumber}
@@ -667,6 +679,19 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
           }
         }}
         onConfirm={handleCancelReceipt}
+      />
+      <SalesReceiptRefundSheet
+        key={refundingReceipt?._id ?? "no-refund-receipt"}
+        receipt={refundingReceipt}
+        locale={locale}
+        onOpenChange={(open) => {
+          if (!open) setRefundingReceipt(null);
+        }}
+        onRefundComplete={() => {
+          setReceiptRetryCount((count) => count + 1);
+          setRetryCount((count) => count + 1);
+          setBranchRetryCount((count) => count + 1);
+        }}
       />
       {activeSalesSection === "receipts" && createSaleOpen && (
         <CreateSaleSheet

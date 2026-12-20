@@ -159,8 +159,13 @@ export async function refundReceipt(
   token: string,
   receiptId: string,
   lineItemIds: string[],
+  safeId?: string,
 ): Promise<{ message: string; refundedAmount: number; status: string }> {
-  return apiClient.post(`/sales/receipts/${receiptId}/refund`, { lineItemIds }, { token });
+  return apiClient.post(
+    `/sales/receipts/${receiptId}/refund`,
+    { lineItemIds, ...(safeId ? { safeId } : {}) },
+    { token },
+  );
 }
 
 export type ReceiptDocumentListParams = {
