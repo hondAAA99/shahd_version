@@ -201,8 +201,15 @@ export async function getWalletTypeById(
 export async function createWalletType(
   token: string,
   input: WalletTypeInput,
-): Promise<unknown> {
-  return apiClient.post("/wallets/type", input, { token });
+): Promise<WalletTypeRecord> {
+  const response = (await apiClient.post("/wallets/type", input, {
+    token,
+  })) as ApiRecord;
+  const createdType = normalizeWalletType(response.data ?? response);
+  if (!createdType.id) {
+    throw new Error("The wallet type creation response did not include an ID.");
+  }
+  return createdType;
 }
 
 export async function updateWalletType(

@@ -19,11 +19,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { Branch } from "@/features/branches/types/branch";
+import type { InventoryRecord } from "@/features/inventory/types/inventory";
 import type { EmployeeItem } from "../types/employee";
 
 type EmployeeDetailsSheetProps = {
   employee: EmployeeItem | null;
   branches: Branch[];
+  inventories: InventoryRecord[];
   onOpenChange: (open: boolean) => void;
   onEdit: (employee: EmployeeItem) => void;
   onDelete: (employee: EmployeeItem) => void;
@@ -34,6 +36,7 @@ type EmployeeDetailsSheetProps = {
 export function EmployeeDetailsSheet({
   employee,
   branches,
+  inventories,
   onOpenChange,
   onEdit,
   onDelete,
@@ -43,6 +46,7 @@ export function EmployeeDetailsSheet({
   const t = useTranslations("employees");
   const locale = useLocale();
   const branch = branches.find((item) => item._id === employee?.branchId);
+  const inventory = inventories.find((item) => item._id === employee?.branchId);
 
   return (
     <Sheet
@@ -80,10 +84,12 @@ export function EmployeeDetailsSheet({
                 label={t("table.role")}
                 value={t(`roles.${employee.role}`)}
               />
-              {employee.role !== "inventory-man" && (
+              {employee.role !== "admin" && (
                 <Detail
-                  label={t("table.branch")}
-                  value={branch?.name || t("notAvailable")}
+                  label={t("table.assignment")}
+                  value={employee.role === "inventory-man"
+                    ? inventory?.name || t("notAvailable")
+                    : branch?.name || t("notAvailable")}
                 />
               )}
               <Detail

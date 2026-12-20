@@ -20,7 +20,6 @@ import type { Branch, BranchSupply } from "../types/branch";
 import { BranchInventoryManagement } from "./branch-inventory-management";
 import { BranchDetailsSheet } from "./branch-details-sheet";
 import { BranchFormSheet } from "./branch-form-sheet";
-import { BranchSuppliesHistory } from "./branch-supplies-history";
 import { BranchesTable } from "./branches-table";
 import { DeleteBranchSheet } from "./delete-branch-sheet";
 import { BranchSparesManagement } from "@/features/maintenance/components/branch-spares-management";
@@ -31,7 +30,6 @@ type LoadState = "loading" | "ready" | "error";
 const branchManagementSections = [
   "branches",
   "salesStatistics",
-  "supplies",
   "inventory",
   "branchSpares",
 ] as const;
@@ -53,7 +51,6 @@ export function BranchesManagement() {
   const [branchSpareSection, setBranchSpareSection] =
     useState<BranchSpareSection>("branchSparesList");
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [supplyHistoryRefreshKey, setSupplyHistoryRefreshKey] = useState(0);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [retryCount, setRetryCount] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -232,7 +229,6 @@ export function BranchesManagement() {
     try {
       await createBranchSupplySnapshot(token, viewingBranch._id);
       await loadBranches();
-      setSupplyHistoryRefreshKey((current) => current + 1);
       await openDetails(viewingBranch);
       setFeedback(t("feedback.supplied"));
     } catch (caught) {
@@ -365,21 +361,6 @@ export function BranchesManagement() {
         ) : null}
       </div>
       <div
-        id="branches-panel-supplies"
-        role="tabpanel"
-        aria-labelledby="branches-tab-supplies"
-        hidden={section !== "supplies"}
-      >
-        {section === "supplies" && (
-          <BranchSuppliesHistory
-            branches={branches}
-            canManage={canManage}
-            token={token}
-            refreshKey={supplyHistoryRefreshKey}
-          />
-        )}
-      </div>
-      <div
         id="branches-panel-salesStatistics"
         role="tabpanel"
         aria-labelledby="branches-tab-salesStatistics"
@@ -395,7 +376,7 @@ export function BranchesManagement() {
         aria-labelledby="branches-tab-inventory"
         hidden={section !== "inventory"}
       >
-        {section === "inventory" && <BranchInventoryManagement />}
+        {section === "inventory" && <BranchInventoryManagement hideSectionNavigation />}
       </div>
       <div
         id="branches-panel-branchSpares"

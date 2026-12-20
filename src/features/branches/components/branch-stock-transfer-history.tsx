@@ -24,7 +24,9 @@ import type { InventoryRecord } from '@/features/inventory/types/inventory'
 import { listBranchesFromApi } from '../services/branches-api-service'
 import {
   createBranchTransfer,
+  deleteBranchTransfer,
   listBranchTransferHistory,
+  updateBranchTransfer,
   type BranchTransferApiRecord,
 } from '../services/branch-dashboard-api-service'
 import { listBranchInventory } from '../services/branch-inventory-service'
@@ -92,8 +94,8 @@ function mapTransferRecord(
 
   return {
     _id: record._id,
-    source: { name: getPartyName(record.source) },
-    target: { name: getPartyName(record.target) },
+    source: { _id: getId(record.source), name: getPartyName(record.source) },
+    target: { _id: getId(record.target), name: getPartyName(record.target) },
     targetType: record.targetType,
     stockId: stock
       ? {
@@ -151,6 +153,8 @@ export function BranchStockTransferHistory({
   canCreate,
   canManage,
   onRecordsChange,
+  createRequest = 0,
+  showCreateButton = true,
 }: {
   token: string | null
   sourceBranchId?: string
@@ -159,6 +163,8 @@ export function BranchStockTransferHistory({
   canCreate: boolean
   canManage: boolean
   onRecordsChange: (records: BranchStockTransfer[]) => void
+  createRequest?: number
+  showCreateButton?: boolean
 }) {
   const t = useTranslations('branchInventory.transferHistory')
   const commonT = useTranslations('branchInventory')
@@ -173,6 +179,9 @@ export function BranchStockTransferHistory({
   const [optionsError, setOptionsError] = useState('')
   const [editor, setEditor] = useState<TransferEditor | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [deletingTransfer, setDeletingTransfer] =
+    useState<BranchStockTransfer | null>(null)
+  const [isDeletingTransfer, setIsDeletingTransfer] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
   const [historyError, setHistoryError] = useState('')
@@ -235,7 +244,7 @@ export function BranchStockTransferHistory({
       onRecordsChange([])
       setHistoryError('')
       setIsLoadingHistory(false)
-      return
+      return false
     }
 
     try {
@@ -266,8 +275,9 @@ export function BranchStockTransferHistory({
           mapTransferRecord(record, partyOptions, stocks),
         ),
       )
+      return true
     } catch (caught) {
-      if (requestId !== historyRequestId.current) return
+      if (requestId !== historyRequestId.current) return false
       const unauthorized =
         caught instanceof ApiClientError && caught.status === 401
       setHistoryError(
@@ -277,6 +287,7 @@ export function BranchStockTransferHistory({
       )
       if (unauthorized) {
         router.replace("/access-denied");}
+      return false
     } finally {
       if (requestId === historyRequestId.current) setIsLoadingHistory(false)
     }
@@ -371,18 +382,38 @@ export function BranchStockTransferHistory({
     setPage(1)
   }
 
-  function openCreate() {
+  const openCreate = useCallback(() => {
+    if (!canCreate || isLoadingOptions || optionsError || (!sourceBranchId && !canManage) || branches.length === 0) return
     setEditor({ targetType: '', transfer: null })
+    setFeedback('')
+    setError('')
+  }, [branches.length, canCreate, canManage, isLoadingOptions, optionsError, sourceBranchId])
+
+  const lastCreateRequest = useRef(0)
+  useEffect(() => {
+    if (
+      createRequest > 0 &&
+      createRequest !== lastCreateRequest.current &&
+      canCreate &&
+      !isLoadingOptions &&
+      !optionsError &&
+      (sourceBranchId || canManage) &&
+      branches.length > 0
+    ) {
+      lastCreateRequest.current = createRequest
+      openCreate()
+    }
+  }, [branches.length, canCreate, canManage, createRequest, isLoadingOptions, openCreate, optionsError, sourceBranchId])
+
+  function openEdit(transfer: BranchStockTransfer) {
+    if (!canManage) return
+    setEditor({ targetType: transfer.targetType, transfer })
     setFeedback('')
     setError('')
   }
 
   async function saveTransfer(values: TransferFormValues) {
     if (!editor) return
-    if (editor.transfer) {
-      setError(t('feedback.mutationsUnavailable'))
-      return
-    }
     const sourceBranch = branches.find(
       branch => branch._id === values.sourceBranchId,
     )
@@ -401,15 +432,63 @@ export function BranchStockTransferHistory({
       return
     }
 
-    await createBranchTransfer(token, values.sourceBranchId, values.targetType, {
-      target: values.targetId,
-      stockId: values.stockId,
-      quantity: values.quantity,
-    })
-    await loadHistory()
-    setFeedback(t('feedback.created'))
+    try {
+      if (editor.transfer) {
+        await updateBranchTransfer(token, editor.transfer._id, {
+          sourceBranchId: values.sourceBranchId,
+          targetType: values.targetType,
+          targetId: values.targetId,
+          stockId: values.stockId,
+          quantity: values.quantity,
+        })
+      } else {
+        await createBranchTransfer(token, values.sourceBranchId, values.targetType, {
+          target: values.targetId,
+          stockId: values.stockId,
+          quantity: values.quantity,
+        })
+      }
+    } catch (caught) {
+      const unauthorized =
+        caught instanceof ApiClientError && caught.status === 401
+      setError(
+        unauthorized
+          ? t('feedback.unauthorized')
+          : t(editor.transfer ? 'feedback.updateError' : 'feedback.createError'),
+      )
+      if (unauthorized) router.replace('/access-denied')
+      return
+    }
+
+    const historyLoaded = await loadHistory()
+    setFeedback(
+      historyLoaded
+        ? t(editor.transfer ? 'feedback.updated' : 'feedback.created')
+        : '',
+    )
     setError('')
     setEditor(null)
+  }
+
+  async function removeTransfer() {
+    if (!token || !deletingTransfer || !canManage) return
+    try {
+      setIsDeletingTransfer(true)
+      setError('')
+      await deleteBranchTransfer(token, deletingTransfer._id)
+      const historyLoaded = await loadHistory()
+      setFeedback(historyLoaded ? t('feedback.deleted') : '')
+      setDeletingTransfer(null)
+    } catch (caught) {
+      const unauthorized =
+        caught instanceof ApiClientError && caught.status === 401
+      setError(
+        unauthorized ? t('feedback.unauthorized') : t('feedback.deleteError'),
+      )
+      if (unauthorized) router.replace('/access-denied')
+    } finally {
+      setIsDeletingTransfer(false)
+    }
   }
 
   return (
@@ -421,7 +500,7 @@ export function BranchStockTransferHistory({
           </h2>
           <p className='type-secondary mt-2'>{t('description')}</p>
         </div>
-        {canCreate && (
+        {showCreateButton && canCreate && (
           <Button
             type='button'
             disabled={
@@ -438,9 +517,6 @@ export function BranchStockTransferHistory({
         )}
       </header>
 
-      <p className='rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground'>
-        {t('feedback.mutationsUnavailable')}
-      </p>
       {feedback && (
         <p role='status' className='text-sm text-success'>
           {feedback}
@@ -627,7 +703,12 @@ export function BranchStockTransferHistory({
                           : '—'}
                       </td>
                       <td data-column-align='actions' className='px-4 py-3'>
-                        <TransferActions record={record} canManage={canManage} />
+                        <TransferActions
+                          record={record}
+                          canManage={canManage}
+                          onEdit={openEdit}
+                          onDelete={setDeletingTransfer}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -646,7 +727,12 @@ export function BranchStockTransferHistory({
                         </CategoryBadge>
                       </p>
                     </div>
-                    <TransferActions record={record} canManage={canManage} />
+                    <TransferActions
+                      record={record}
+                      canManage={canManage}
+                      onEdit={openEdit}
+                      onDelete={setDeletingTransfer}
+                    />
                   </div>
                   <dl className='mt-3 grid gap-2 text-sm'>
                     <MobileDetail label={t('table.source')} value={record.source.name} />
@@ -736,6 +822,46 @@ export function BranchStockTransferHistory({
           }
         }}
       />
+      <Sheet
+        open={deletingTransfer !== null}
+        onOpenChange={open => {
+          if (!open && !isDeletingTransfer) setDeletingTransfer(null)
+        }}
+      >
+        <SheetContent
+          side={locale === 'ar' ? 'left' : 'right'}
+          showCloseButton={false}
+          className='w-full gap-0 p-0 sm:max-w-md'
+        >
+          <SheetHeader className='border-b border-border p-6'>
+            <SheetTitle>{t('delete.title')}</SheetTitle>
+            <SheetDescription>
+              {t('delete.description', {
+                stock: deletingTransfer?.stockId.productName ?? '',
+                target: deletingTransfer?.target.name ?? '',
+              })}
+            </SheetDescription>
+          </SheetHeader>
+          <SheetFooter className='flex-row justify-end p-6'>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={isDeletingTransfer}
+              onClick={() => setDeletingTransfer(null)}
+            >
+              {commonT('actions.cancel')}
+            </Button>
+            <Button
+              type='button'
+              variant='destructive'
+              disabled={isDeletingTransfer}
+              onClick={() => void removeTransfer()}
+            >
+              {isDeletingTransfer ? t('actions.deleting') : commonT('actions.delete')}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </section>
   )
 }
@@ -769,9 +895,13 @@ function FilterSelect({
 function TransferActions({
   record,
   canManage,
+  onEdit,
+  onDelete,
 }: {
   record: BranchStockTransfer
   canManage: boolean
+  onEdit: (record: BranchStockTransfer) => void
+  onDelete: (record: BranchStockTransfer) => void
 }) {
   const t = useTranslations('branchInventory.transferHistory')
   if (!canManage) return null
@@ -783,8 +913,7 @@ function TransferActions({
         variant='ghost'
         size='icon'
         aria-label={t('actions.editNamed', { name: record.stockId.productName ?? '' })}
-        title={t('actions.mutationsUnavailable')}
-        disabled
+        onClick={() => onEdit(record)}
       >
         <Pencil aria-hidden='true' />
       </Button>
@@ -793,9 +922,8 @@ function TransferActions({
         variant='ghost'
         size='icon'
         aria-label={t('actions.deleteNamed', { name: record.stockId.productName ?? '' })}
-        title={t('actions.mutationsUnavailable')}
         className='text-destructive hover:bg-destructive/10 hover:text-destructive'
-        disabled
+        onClick={() => onDelete(record)}
       >
         <Trash2 aria-hidden='true' />
       </Button>
@@ -858,22 +986,22 @@ function BranchStockTransferFormSheet({
         ? inventories
         : []
   const selectedStock = stocks.find(stock => stock.productId?._id === stockId)
-  const availableQuantity = selectedStock?.branchQuantity ?? 0
+  const availableQuantity =
+    (selectedStock?.branchQuantity ?? 0) +
+    (editor?.transfer &&
+    editor.transfer.source._id === sourceBranchId &&
+    editor.transfer.stockId._id === selectedStock?.productId?._id
+      ? editor.transfer.quantity
+      : 0)
   const sourceName =
     branches.find(branch => branch._id === sourceBranchId)?.name ??
     commonT('details.notAvailable')
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSourceBranchId(fixedSourceBranchId ?? '')
+    setSourceBranchId(editor?.transfer?.source._id ?? fixedSourceBranchId ?? '')
     setTargetType(editor?.targetType ?? '')
-    setTargetId(
-      editor?.transfer
-        ? (editor.targetType === 'branch' ? branches : inventories).find(
-            option => option.name === editor.transfer?.target.name,
-          )?._id ?? ''
-        : '',
-    )
+    setTargetId(editor?.transfer?.target._id ?? '')
     setStockId(editor?.transfer?.stockId._id ?? '')
     setQuantity(editor?.transfer ? String(editor.transfer.quantity) : '')
     setValidationError('')
@@ -1012,8 +1140,7 @@ function BranchStockTransferFormSheet({
                   </select>
                 </div>
               )}
-              {!editor.transfer && (
-                <fieldset className='space-y-3' aria-required='true'>
+              <fieldset className='space-y-3' aria-required='true'>
                   <legend className='text-sm font-medium'>
                     {t('form.targetType')}
                   </legend>
@@ -1045,8 +1172,7 @@ function BranchStockTransferFormSheet({
                       </label>
                     ))}
                   </div>
-                </fieldset>
-              )}
+              </fieldset>
               {targetType && (
                 <div className='space-y-2'>
                   <label htmlFor='branch-transfer-target' className='text-sm font-medium'>

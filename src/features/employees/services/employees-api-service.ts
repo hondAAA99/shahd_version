@@ -27,7 +27,7 @@ type EmployeeApiItem = {
   name: string;
   email: string;
   role: BackendEmployeeRole;
-  branchId: string;
+  branchId?: string;
   active: boolean;
 };
 
@@ -53,7 +53,7 @@ function mapEmployee(item: EmployeeApiItem): EmployeeItem {
     name: item.name,
     email: item.email,
     role: toFrontendEmployeeRole(item.role),
-    branchId: item.branchId,
+    branchId: item.branchId ?? "",
     active: item.active,
   };
 }

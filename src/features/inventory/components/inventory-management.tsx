@@ -37,12 +37,10 @@ import { DeleteStockSheet } from "./delete-stock-sheet";
 import { InventoriesManagement } from "./inventories-management";
 import { InventoryStockManagement } from "./inventory-stock-management";
 import { InventorySparesManagement } from "@/features/maintenance/components/inventory-spares-management";
-import { MaintenanceSpareTransferHistory } from "@/features/maintenance/components/maintenance-spare-transfer-history";
-import { StockHistoryManagement } from "./stock-history-management";
 import { StockDetailsSheet } from "./stock-details-sheet";
 import { StockFormSheet } from "./stock-form-sheet";
+import { InventoryStockWorkflowSheet } from "./inventory-stock-workflow-sheet";
 import { StockTable } from "./stock-table";
-import { TransfersManagement } from "@/features/transfers/components/transfers-management";
 
 const pageSizes = [50] as const;
 const lookupPageSize = 100;
@@ -74,14 +72,12 @@ const productsAndStockSections = [
   "products",
   "productTypes",
   "stock",
-  "stockHistory",
 ] as const;
 const inventoriesAndTransfersSections = [
   "inventories",
   "inventoryStocks",
-  "stockTransfers",
 ] as const;
-const inventorySparesSections = ["spares", "transferHistory"] as const;
+const inventorySparesSections = ["spares"] as const;
 
 type InventoryGroup = (typeof inventoryGroups)[number];
 type ProductsAndStockSection = (typeof productsAndStockSections)[number];
@@ -214,9 +210,6 @@ export function InventoryManagement() {
               {productsAndStockSection === "productTypes" ? (
                 <ProductTypesManagement />
               ) : null}
-              {productsAndStockSection === "stockHistory" ? (
-                <StockHistoryManagement />
-              ) : null}
             </div>
           </>
         ) : group === "inventoriesAndTransfers" ? (
@@ -242,9 +235,6 @@ export function InventoryManagement() {
               {inventoriesAndTransfersSection === "inventoryStocks" ? (
                 <InventoryStockManagement />
               ) : null}
-              {inventoriesAndTransfersSection === "stockTransfers" ? (
-                <TransfersManagement />
-              ) : null}
             </div>
           </>
         ) : (
@@ -266,11 +256,7 @@ export function InventoryManagement() {
               aria-labelledby={`inventory-spares-tab-${inventorySparesSection}`}
               tabIndex={0}
             >
-              {inventorySparesSection === "spares" ? (
-                <InventorySparesManagement />
-              ) : (
-                <MaintenanceSpareTransferHistory kind="inventory" />
-              )}
+              <InventorySparesManagement />
             </div>
           </>
         )}
@@ -528,7 +514,7 @@ function MainStockManagement() {
   ].includes(feedback);
 
   function openCreateForm() {
-    if (!canCreate || !isLookupReady) return;
+    if (!canCreate) return;
     setEditingStock(null);
     setEditorOpen(true);
     setFeedback("");
@@ -547,8 +533,8 @@ function MainStockManagement() {
     if (!open) setEditingStock(null);
   }
 
-  async function handleCreate(dto: AddStockDto) {
-    if (!token || !canCreate) return;
+  async function handleCreate(dto: AddStockDto): Promise<boolean> {
+    if (!token || !canCreate) return false;
 
     try {
       await createInventoryStock(token, dto);
@@ -557,8 +543,10 @@ function MainStockManagement() {
       setStatus("all");
       await loadStockPage(1, pageSize, "all");
       closeEditor(false);
+      return true;
     } catch (error) {
       handleApiError(error, t("feedback.saveError"));
+      return false;
     }
   }
 
@@ -622,7 +610,6 @@ function MainStockManagement() {
             type="button"
             onClick={openCreateForm}
             className="w-full sm:w-auto"
-            disabled={isLookupLoading || !isLookupReady}
           >
             <Plus aria-hidden="true" />
             {t("actions.add")}
@@ -688,7 +675,7 @@ function MainStockManagement() {
             Boolean(query.trim()) ||
             status !== "all"
           }
-          canCreate={Boolean(canCreate && isLookupReady)}
+          canCreate={Boolean(canCreate)}
           canEdit={Boolean(canEdit)}
           canDelete={Boolean(canDelete)}
           onQueryChange={(value) => {
@@ -727,16 +714,25 @@ function MainStockManagement() {
         </p>
       )}
 
-      <StockFormSheet
-        key={`${editorOpen}:${editingStock?._id ?? "new"}`}
-        open={editorOpen}
-        stock={editingStock}
-        products={products}
-        suppliers={suppliers}
-        onOpenChange={closeEditor}
-        onCreate={handleCreate}
-        onUpdate={handleUpdate}
-      />
+      {editingStock ? (
+        <StockFormSheet
+          key={`${editorOpen}:${editingStock._id}`}
+          open={editorOpen}
+          stock={editingStock}
+          products={products}
+          suppliers={suppliers}
+          onOpenChange={closeEditor}
+          onCreate={handleCreate}
+          onUpdate={handleUpdate}
+        />
+      ) : (
+        <InventoryStockWorkflowSheet
+          key={`${editorOpen}:new`}
+          open={editorOpen}
+          onOpenChange={closeEditor}
+          onCreate={handleCreate}
+        />
+      )}
       <StockDetailsSheet
         stock={viewingStock}
         canEdit={Boolean(canEdit)}

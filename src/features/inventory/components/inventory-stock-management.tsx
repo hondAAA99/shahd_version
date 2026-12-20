@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
+import { TransfersManagement } from "@/features/transfers/components/transfers-management";
 import {
   listAllInventories,
 } from "../services/inventory-record-service";
@@ -73,6 +74,7 @@ export function InventoryStockManagement() {
   const [editing, setEditing] = useState<InventoryStockRecord | null>(null);
   const [deleting, setDeleting] = useState<InventoryStockRecord | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [transferCreateRequest, setTransferCreateRequest] = useState(0);
 
   const handleError = useCallback(
     (error: unknown, fallback: string) => {
@@ -282,17 +284,23 @@ export function InventoryStockManagement() {
             {t("sections.inventoryStocks.description")}
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={() => {
-            setFeedback("");
-            setAddOpen(true);
-          }}
-          className="w-full sm:w-auto"
-        >
-          <Plus aria-hidden="true" />
-          {t("sections.inventoryStocks.actions.add")}
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button type="button" variant="outline" onClick={() => setTransferCreateRequest((current) => current + 1)} className="w-full sm:w-auto">
+            <Plus aria-hidden="true" />
+            {t("sections.inventoryStocks.actions.createTransfer")}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              setFeedback("");
+              setAddOpen(true);
+            }}
+            className="w-full sm:w-auto"
+          >
+            <Plus aria-hidden="true" />
+            {t("sections.inventoryStocks.actions.add")}
+          </Button>
+        </div>
       </header>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -651,6 +659,14 @@ export function InventoryStockManagement() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
+      {transferCreateRequest > 0 && (
+        <TransfersManagement
+          createOnly
+          createRequest={transferCreateRequest}
+          showCreateButton={false}
+          onCreated={() => setReloadKey((current) => current + 1)}
+        />
+      )}
     </section>
   );
 }

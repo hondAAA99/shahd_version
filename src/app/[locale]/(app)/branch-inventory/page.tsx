@@ -17,5 +17,5 @@ export default async function BranchInventoryPage({
   }
 
   setRequestLocale(locale);
-  return <BranchInventoryManagement />;
+  return <BranchInventoryManagement hideSectionNavigation />;
 }

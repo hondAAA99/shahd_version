@@ -1,6 +1,6 @@
 'use client'
 
-import { Eye, Pencil, Search, Trash2, X } from 'lucide-react'
+import { Eye, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -52,7 +52,13 @@ function getBranchName(
     : record.branchId?.name ?? fallback
 }
 
-export function BranchInventoryManagement() {
+export function BranchInventoryManagement({
+  initialSection = 'inventory',
+  hideSectionNavigation = false,
+}: {
+  initialSection?: 'inventory' | 'transferHistory'
+  hideSectionNavigation?: boolean
+} = {}) {
   const t = useTranslations('branchInventory')
   const commonT = useTranslations('common')
   const branchT = useTranslations('branchManagement')
@@ -63,9 +69,8 @@ export function BranchInventoryManagement() {
   const canManage = Boolean(isAdmin)
   const [branches, setBranches] = useState<Branch[]>([])
   const [selectedBranchId, setSelectedBranchId] = useState('')
-  const [section, setSection] = useState<'inventory' | 'transferHistory'>(
-    'inventory',
-  )
+  const [section, setSection] = useState<'inventory' | 'transferHistory'>(initialSection)
+  const [transferCreateRequest, setTransferCreateRequest] = useState(0)
   const [transferHistory, setTransferHistory] = useState<BranchStockTransfer[]>(
     [],
   )
@@ -357,10 +362,7 @@ export function BranchInventoryManagement() {
           <h1 className='type-page-title'>{t('title')}</h1>
           <p className='type-secondary mt-2'>{t('description')}</p>
         </header>
-        <BranchInventorySections
-          section={section}
-          onChange={setSection}
-        />
+        {!hideSectionNavigation && <BranchInventorySections section={section} onChange={setSection} />}
         <BranchStockTransferHistory
           token={token}
           sourceBranchId={sourceBranchId}
@@ -369,6 +371,8 @@ export function BranchInventoryManagement() {
           canCreate={user?.role === 'admin' || user?.role === 'inventory-man'}
           canManage={canManage}
           onRecordsChange={setTransferHistory}
+          createRequest={transferCreateRequest}
+          showCreateButton={false}
         />
       </div>
     )
@@ -382,12 +386,15 @@ export function BranchInventoryManagement() {
       <header>
         <h1 className='type-page-title'>{t('title')}</h1>
         <p className='type-secondary mt-2'>{t('description')}</p>
+        {(user?.role === 'admin' || user?.role === 'inventory-man') && (
+          <Button type='button' variant='outline' className='mt-4' onClick={() => { setSection('transferHistory'); setTransferCreateRequest(value => value + 1) }}>
+            <Plus aria-hidden='true' />
+            {t('transferHistory.actions.create')}
+          </Button>
+        )}
       </header>
 
-      <BranchInventorySections
-        section={section}
-        onChange={setSection}
-      />
+      {!hideSectionNavigation && <BranchInventorySections section={section} onChange={setSection} />}
       {feedback && (
         <p role='status' className='text-sm text-success'>
           {feedback}

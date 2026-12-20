@@ -94,6 +94,34 @@ export async function createBranchTransfer(
   );
 }
 
+export async function updateBranchTransfer(
+  token: string,
+  transferId: string,
+  input: {
+    sourceBranchId: string;
+    targetType: "branch" | "inventory";
+    targetId: string;
+    stockId: string;
+    quantity: number;
+  },
+): Promise<{ message: string }> {
+  return apiClient.patch<{ message: string }>(
+    `/branch/inventory/transfer/history/${encodeURIComponent(transferId)}`,
+    input,
+    { token },
+  );
+}
+
+export async function deleteBranchTransfer(
+  token: string,
+  transferId: string,
+): Promise<{ message: string }> {
+  return apiClient.del<{ message: string }>(
+    `/branch/inventory/transfer/history/${encodeURIComponent(transferId)}`,
+    { token },
+  );
+}
+
 export type SupplyHistoryApiRecord = Omit<
   BranchSupplyHistoryRecord,
   "branchId"

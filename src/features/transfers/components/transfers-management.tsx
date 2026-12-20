@@ -85,7 +85,17 @@ async function loadProductOptions(
   return products;
 }
 
-export function TransfersManagement() {
+export function TransfersManagement({
+  showCreateButton = true,
+  createRequest = 0,
+  createOnly = false,
+  onCreated,
+}: {
+  showCreateButton?: boolean;
+  createRequest?: number;
+  createOnly?: boolean;
+  onCreated?: () => void;
+} = {}) {
   const t = useTranslations("transfers");
   const router = useRouter();
   const { token, user } = useAuth();
@@ -277,9 +287,10 @@ export function TransfersManagement() {
   }, [loadLookups]);
 
   useEffect(() => {
+    if (createOnly) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadTransferPage(page, pageSize);
-  }, [dateFrom, dateTo, loadTransferPage, page, pageSize, productId, sourceInventoryId, targetId, targetType]);
+  }, [createOnly, dateFrom, dateTo, loadTransferPage, page, pageSize, productId, sourceInventoryId, targetId, targetType]);
 
   function getTransferTargetName(transfer: TransferItem) {
     const id =
@@ -297,13 +308,27 @@ export function TransfersManagement() {
     );
   }
 
-  function openCreateForm() {
+  const openCreateForm = useCallback(() => {
     if (!canCreate || isLookupsLoading || lookupError) return;
     setEditingTransfer(null);
     setEditorOpen(true);
     setFeedback("");
     setError("");
-  }
+  }, [canCreate, isLookupsLoading, lookupError]);
+
+  const lastCreateRequest = useRef(0);
+  useEffect(() => {
+    if (
+      createRequest > 0 &&
+      createRequest !== lastCreateRequest.current &&
+      canCreate &&
+      !isLookupsLoading &&
+      !lookupError
+    ) {
+      lastCreateRequest.current = createRequest;
+      openCreateForm();
+    }
+  }, [canCreate, createRequest, isLookupsLoading, lookupError, openCreateForm]);
 
   function openEditForm(transfer: TransferItem) {
     if (!canManage || !transfer.branchId?._id || !transfer.productId?._id) return;
@@ -350,9 +375,10 @@ export function TransfersManagement() {
           quantity: values.quantity,
         });
         setFeedback(t("feedback.created"));
+        onCreated?.();
         setEditorOpen(false);
         setPage(1);
-        await loadTransferPage(1, pageSize);
+        if (!createOnly) await loadTransferPage(1, pageSize);
         await loadLookups();
       }
     } catch (caught) {
@@ -418,12 +444,24 @@ export function TransfersManagement() {
 
   return (
     <div className="mx-auto w-full max-w-[90rem] space-y-6">
+      {createOnly && feedback && (
+        <p role="status" className="text-sm text-success">
+          {feedback}
+        </p>
+      )}
+      {createOnly && (error || lookupError) && (
+        <p role="alert" className="text-sm text-destructive">
+          {error || lookupError}
+        </p>
+      )}
+      {!createOnly && (
+        <>
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="type-page-title">{t("title")}</h1>
           <p className="type-secondary mt-2">{t("description")}</p>
         </div>
-        {canCreate && (
+        {showCreateButton && canCreate && (
           <Button
             type="button"
             onClick={openCreateForm}
@@ -575,6 +613,8 @@ export function TransfersManagement() {
           }}
         />
       )}
+        </>
+      )}
 
       <TransferFormSheet
         key={`${editorOpen}:${editingTransfer?._id ?? "new"}`}
@@ -590,38 +630,42 @@ export function TransfersManagement() {
         onOpenChange={closeEditor}
         onSubmit={handleSave}
       />
-      <TransferDetailsSheet
-        transfer={viewingTransfer}
-        destinationName={
-          viewingTransfer
-            ? getTransferTargetName(viewingTransfer)
-            : t("details.notAvailable")
-        }
-        canEdit={canManage}
-        canDelete={canManage}
-        onOpenChange={(open) => {
-          if (!open) setViewingTransfer(null);
-        }}
-        onEdit={openEditForm}
-        onDelete={(transfer) => {
-          if (!canManage) return;
-          setViewingTransfer(null);
-          setDeletingTransfer(transfer);
-        }}
-      />
-      <DeleteTransferSheet
-        transfer={deletingTransfer}
-        destinationName={
-          deletingTransfer
-            ? getTransferTargetName(deletingTransfer)
-            : t("details.notAvailable")
-        }
-        isDeleting={isDeleting}
-        onOpenChange={(open) => {
-          if (!open) setDeletingTransfer(null);
-        }}
-        onConfirm={() => void handleDelete()}
-      />
+      {!createOnly && (
+        <>
+          <TransferDetailsSheet
+            transfer={viewingTransfer}
+            destinationName={
+              viewingTransfer
+                ? getTransferTargetName(viewingTransfer)
+                : t("details.notAvailable")
+            }
+            canEdit={canManage}
+            canDelete={canManage}
+            onOpenChange={(open) => {
+              if (!open) setViewingTransfer(null);
+            }}
+            onEdit={openEditForm}
+            onDelete={(transfer) => {
+              if (!canManage) return;
+              setViewingTransfer(null);
+              setDeletingTransfer(transfer);
+            }}
+          />
+          <DeleteTransferSheet
+            transfer={deletingTransfer}
+            destinationName={
+              deletingTransfer
+                ? getTransferTargetName(deletingTransfer)
+                : t("details.notAvailable")
+            }
+            isDeleting={isDeleting}
+            onOpenChange={(open) => {
+              if (!open) setDeletingTransfer(null);
+            }}
+            onConfirm={() => void handleDelete()}
+          />
+        </>
+      )}
     </div>
   );
 }

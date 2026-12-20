@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/sheet";
 import { listBranchesFromApi } from "@/features/branches/services/branches-api-service";
 import type { Branch } from "@/features/branches/types/branch";
+import { listAllInventories } from "@/features/inventory/services/inventory-record-service";
+import type { InventoryRecord } from "@/features/inventory/types/inventory";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
@@ -100,16 +102,25 @@ function getBranchId(
   return typeof branch === "string" ? branch : branch._id ?? "";
 }
 
-export function EmployeesManagement() {
+export function EmployeesManagement({
+  initialSection = "employees",
+  hideSectionNavigation = false,
+}: {
+  initialSection?: EmployeeManagementSection;
+  hideSectionNavigation?: boolean;
+} = {}) {
   const t = useTranslations("employees");
   const router = useRouter();
   const { token, user, isLoading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
   const [section, setSection] =
-    useState<EmployeeManagementSection>("employees");
+    useState<EmployeeManagementSection>(initialSection);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchesLoading, setBranchesLoading] = useState(true);
   const [branchesError, setBranchesError] = useState("");
+  const [inventories, setInventories] = useState<InventoryRecord[]>([]);
+  const [inventoriesLoading, setInventoriesLoading] = useState(true);
+  const [inventoriesError, setInventoriesError] = useState("");
   const [filters, setFilters] = useState<EmployeeListFilters>({
     page: 1,
     limit: initialLimit,
@@ -292,6 +303,32 @@ export function EmployeesManagement() {
       active = false;
     };
   }, [authLoading, branchRetryCount, handleApiError, isAdmin, t, token]);
+
+  useEffect(() => {
+    let active = true;
+    if (authLoading || !token || !isAdmin) return;
+
+    void listAllInventories(token)
+      .then((items) => {
+        if (active) setInventories(items);
+      })
+      .catch((caught: unknown) => {
+        if (!active) return;
+        const message =
+          caught instanceof ApiClientError && caught.status === 401
+            ? t("states.unauthorized")
+            : t("states.inventoriesError");
+        setInventoriesError(message);
+        handleApiError(caught, t("states.inventoriesError"));
+      })
+      .finally(() => {
+        if (active) setInventoriesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, handleApiError, isAdmin, t, token]);
 
   useEffect(() => {
     if (activeSection !== "employees" || authLoading || !isAdmin) return;
@@ -481,12 +518,14 @@ export function EmployeesManagement() {
         const updates: UpdateEmployeeInput = {};
         if (values.name !== editingEmployee.name) updates.name = values.name;
         if (values.role !== editingEmployee.role) updates.role = values.role;
+        const assignmentExists =
+          values.role === "inventory-man"
+            ? inventories.some((inventory) => inventory._id === values.branchId)
+            : branches.some((branch) => branch._id === values.branchId);
         if (
-          (values.role === "cashier" ||
-            values.role === "sales-man" ||
-            values.role === "maintenance-worker") &&
+          values.role !== "admin" &&
           values.branchId &&
-          branches.some((branch) => branch._id === values.branchId) &&
+          assignmentExists &&
           (values.role !== editingEmployee.role ||
             values.branchId !== editingEmployee.branchId)
         ) {
@@ -627,7 +666,7 @@ export function EmployeesManagement() {
         )}
       </header>
 
-      <div
+      {!hideSectionNavigation && <div
         role="tablist"
         aria-label={t("sections.label")}
         className="flex gap-1 overflow-x-auto border-b border-border"
@@ -636,7 +675,6 @@ export function EmployeesManagement() {
           ? ([
               "employees",
               "sessions",
-              "sessionHistory",
               "workingHours",
               "salesStatistics",
             ] as const)
@@ -659,7 +697,7 @@ export function EmployeesManagement() {
             {t(`sections.${item}`)}
           </button>
         ))}
-      </div>
+      </div>}
 
       {isAdmin && activeSection === "sessions" && (
         <section
@@ -850,6 +888,7 @@ export function EmployeesManagement() {
         <EmployeesTable
           employees={result}
           branches={branches}
+          inventories={inventories}
           filters={filters}
           hasEmployees={
             result.meta.totalDoc > 0 ||
@@ -880,6 +919,9 @@ export function EmployeesManagement() {
         employee={editingEmployee}
         branches={branches}
         branchesLoading={branchesLoading}
+        inventories={inventories}
+        inventoriesLoading={inventoriesLoading}
+        inventoriesError={inventoriesError}
         isSubmitting={isSubmitting}
         onOpenChange={closeEditor}
         onSubmit={handleSave}
@@ -887,6 +929,7 @@ export function EmployeesManagement() {
       <EmployeeDetailsSheet
         employee={viewingEmployee}
         branches={branches}
+        inventories={inventories}
         onOpenChange={(open) => {
           if (!open) setViewingEmployee(null);
         }}

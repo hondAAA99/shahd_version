@@ -77,6 +77,7 @@
       "sales": "Sales",
       "customers": "Customers",
       "finance": "Finance",
+      "reports": "Reports",
       "maintenance": "Maintenance"
     },
     "items": {
@@ -148,6 +149,10 @@
         "label": "Wallets",
         "description": "Manage wallets, wallet types, and sample transaction history."
       },
+      "reports": {
+        "label": "Reports",
+        "description": "Review histories and transfer records across your business."
+      },
       "expenses": {
         "label": "Expenses",
         "description": "Manage business-wide expenses and review spending by date."
@@ -160,6 +165,30 @@
         "label": "Maintenance orders",
         "description": "Review your branch's maintenance orders and start a repair."
       }
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "description": "Review historical records across inventory, suppliers, branches, employees, and wallets.",
+    "groupsLabel": "Report categories",
+    "itemsLabel": "Reports in this category",
+    "retry": "Retry",
+    "groups": {
+      "inventory": "Inventory",
+      "suppliers": "Suppliers",
+      "branches": "Branch management",
+      "employees": "Employee management",
+      "wallets": "Wallet management"
+    },
+    "items": {
+      "stockHistory": "Stock history",
+      "stockTransfers": "Stock transfers",
+      "inventorySpareTransfers": "Spare transfer history",
+      "supplierTransactions": "Supplier transactions",
+      "supplyHistory": "Supply history",
+      "branchStockTransfers": "Branch inventory transfer history",
+      "sessionHistory": "Session history",
+      "walletTransactions": "Transaction history"
     }
   },
   "maintenanceSpares": {
@@ -1284,6 +1313,8 @@
       "confirmNamed": "Confirm receipt {reference}",
       "cancel": "Cancel pending receipt",
       "cancelNamed": "Cancel receipt {reference}",
+      "refundAction": "Refund receipt",
+      "refundActionNamed": "Refund receipt {reference}",
       "actionError": "The receipt action could not be completed. Refresh the list and try again.",
       "canceledFeedback": "Receipt {reference} was canceled.",
       "printTitle": "Sales receipt",
@@ -1535,8 +1566,8 @@
         "unavailable": "Not available"
       },
       "actions": {
-        "pay": "Record payment",
-        "payNamed": "Record payment for receipt {reference}",
+        "pay": "pay",
+        "payNamed": "pay for receipt {reference}",
         "payCashier": "Pay",
         "payCashierNamed": "Pay receipt {reference}",
         "view": "View details",
@@ -1621,6 +1652,30 @@
       "delete": "Delete receipt",
       "deleteNamed": "Delete receipt {reference}",
       "unavailable": "Not available"
+    },
+    "refund": {
+      "action": "Refund",
+      "actionNamed": "Refund receipt {reference}",
+      "title": "Refund receipt {reference}",
+      "description": "Select all products to refund the full receipt, or select individual products for a partial refund.",
+      "loading": "Loading receipt items…",
+      "loadError": "Receipt items could not be loaded.",
+      "operationError": "The refund could not be completed. Refresh the receipt and try again.",
+      "success": "Receipt refund completed.",
+      "select": "Refund",
+      "product": "Product",
+      "quantity": "Quantity",
+      "amount": "Refund amount",
+      "selectedTotal": "Selected refund total: {amount}",
+      "unknownProduct": "Unknown product",
+      "selectProduct": "Refund {name}",
+      "alreadyRefunded": "Already refunded",
+      "pendingDeferredFullOnly": "This deferred receipt has not been completed. Refund the full receipt to cancel it.",
+      "confirm": "Confirm refund",
+      "processing": "Processing refund…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "retry": "Retry"
     },
     "edit": {
       "title": "Edit receipt",
@@ -1922,6 +1977,33 @@
   "wallets": {
     "title": "Wallets Management",
     "description": "Manage wallets and their types.",
+    "workflow": {
+      "title": "Add wallet",
+      "description": "Choose a wallet type, then enter the new wallet details.",
+      "steps": { "label": "Wallet creation steps", "type": "Wallet type", "wallet": "Wallet details" },
+      "typeLabel": "Wallet type",
+      "selectType": "Select an existing wallet type",
+      "createTypeOption": "Create a new wallet type",
+      "typeName": "Wallet type name",
+      "capacity": "Capacity",
+      "dailyLimit": "Daily limit",
+      "monthlyLimit": "Monthly limit",
+      "typeRequired": "Select a wallet type.",
+      "typeInvalid": "Enter a type name and valid non-negative limits and fees. The minimum transfer fee cannot exceed the maximum.",
+      "typeCreateError": "The wallet type could not be created.",
+      "selectedType": "Selected type: {name}",
+      "phoneLabel": "Wallet phone number",
+      "balanceLabel": "Initial balance",
+      "walletInvalid": "Enter a phone number and a valid non-negative balance.",
+      "walletCreateError": "The wallet could not be created.",
+      "next": "Next",
+      "back": "Back",
+      "createTypeAndContinue": "Create type and continue",
+      "createWallet": "Create wallet",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
     "actions": {
       "close": "Close",
       "cancel": "Cancel",
@@ -2272,6 +2354,46 @@
   "inventory": {
     "title": "Stock Management",
     "description": "Manage product stock quantities and current prices.",
+    "stockWorkflow": {
+      "title": "Add product stock",
+      "description": "Choose or create a product type and product, then enter stock details.",
+      "steps": {
+        "label": "Product stock steps",
+        "productType": "Product type",
+        "product": "Product",
+        "stock": "Stock details"
+      },
+      "loading": "Loading product types and suppliers…",
+      "productType": "Product type",
+      "selectProductType": "Select a product type",
+      "addProductType": "Or add a new product type",
+      "productTypeName": "Product type name",
+      "createProductType": "Add type",
+      "product": "Product",
+      "selectProduct": "Select a product",
+      "addProduct": "Or add a new product",
+      "productName": "Product name",
+      "serialNumber": "Serial number",
+      "createProduct": "Add product",
+      "selectSupplier": "Select a supplier",
+      "purchasePrice": "Batch purchase price",
+      "sellingPrice": "Batch selling price per piece",
+      "wholesalePrice": "Batch wholesale price per piece",
+      "comments": "Comments",
+      "back": "Back",
+      "next": "Continue",
+      "createStock": "Create stock",
+      "saving": "Saving…",
+      "feedback": {
+        "optionsError": "Product types and suppliers could not be loaded.",
+        "productsError": "Products for this type could not be loaded.",
+        "createError": "The product or stock could not be created.",
+        "createdTypeUnavailable": "The new product type was created but could not be selected. Select it from the list and continue.",
+        "createdProductUnavailable": "The new product was created but could not be selected. Select it from the list and continue.",
+        "required": "Select a product and supplier.",
+        "invalidStockData": "Enter non-negative prices and a whole number quantity."
+      }
+    },
     "sections": {
       "navigationLabel": "Inventory management areas",
       "productsAndStockNavigationLabel": "Products and stock management sections",
@@ -2337,6 +2459,7 @@
         "description": "Manage stock assignments across inventories.",
         "actions": {
           "add": "Add Stock to Inventory",
+          "createTransfer": "Create stock transfer",
           "create": "Add stock",
           "editNamed": "Edit inventory stock {name}",
           "deleteNamed": "Remove inventory stock {name}"
@@ -2581,6 +2704,7 @@
     },
     "actions": {
       "add": "Add Supplier",
+      "addTransaction": "Add supplier transaction",
       "view": "View",
       "edit": "Edit",
       "delete": "Delete",
@@ -2840,7 +2964,6 @@
     "transferHistory": {
       "title": "Branch stock transfer history",
       "description": "Review stock transfers between branches and inventories.",
-      "localOnlyNotice": "UI preview only: transfer history changes are held in this page and are not sent to the server.",
       "actions": {
         "toBranch": "Transfer to branch",
         "toInventory": "Transfer to inventory",
@@ -2848,7 +2971,7 @@
         "clearFilters": "Clear filters",
         "editNamed": "Update transfer for {name}",
         "deleteNamed": "Delete transfer for {name}",
-        "mutationsUnavailable": "Transfer history cannot be updated or deleted through the available API."
+        "deleting": "Deleting…"
       },
       "filter": {
         "targetType": "Target type",
@@ -2927,7 +3050,7 @@
       },
       "delete": {
         "title": "Delete this transfer?",
-        "description": "This will remove the local transfer of “{stock}” to “{target}”."
+        "description": "This deletes the transfer of “{stock}” to “{target}” and reverses its stock movement. Deletion is blocked if the destination no longer has enough stock."
       },
       "feedback": {
         "loadingOptions": "Loading branches, inventories, and branch stock…",
@@ -2937,14 +3060,14 @@
         "historyError": "Transfer history could not be loaded.",
         "created": "Stock transfer created.",
         "createError": "The stock transfer could not be created.",
-        "mutationsUnavailable": "Branch transfer history supports listing and creation only; update and delete endpoints are not available.",
+        "updated": "Stock transfer updated.",
+        "updateError": "The stock transfer could not be updated. Check that the transferred stock is still available.",
+        "deleted": "Stock transfer deleted.",
+        "deleteError": "The stock transfer could not be deleted. Check that the destination still has the transferred stock.",
         "optionsError": "Transfer form options could not be loaded.",
         "unauthorized": "Your session has expired. Please sign in again.",
         "selectSource": "Select a source branch before creating a transfer.",
-        "invalidOptions": "Choose a valid destination and stock item.",
-        "createdLocally": "Transfer added to this page only; it has not been sent to the server.",
-        "updatedLocally": "Transfer updated on this page only; it has not been sent to the server.",
-        "deletedLocally": "Transfer removed from this page only."
+        "invalidOptions": "Choose a valid destination and stock item."
       }
     }
   },
@@ -3015,6 +3138,31 @@
         "loading": "Loading supply data…",
         "unavailable": "Supply data is not available for this branch.",
         "missingTimestamp": "Timestamp is not available."
+      }
+    },
+    "safes": {
+      "title": "Branch safes",
+      "description": "Manage cash safes for this branch.",
+      "name": "Safe name",
+      "moneyAmount": "Money amount",
+      "loading": "Loading branch safes…",
+      "loadError": "Branch safes could not be loaded. Try again.",
+      "saveError": "The safe could not be saved. Try again.",
+      "deleteError": "The safe could not be deleted. Try again.",
+      "invalidAmount": "Enter a valid amount of zero or more.",
+      "empty": "No safes have been added to this branch.",
+      "unauthorized": "Your session has expired. Please sign in again.",
+      "actions": {
+        "label": "Safe actions",
+        "add": "Add safe",
+        "create": "Create safe",
+        "save": "Save safe",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "confirmDelete": "Delete this safe?",
+        "retry": "Retry",
+        "editNamed": "Edit {name}",
+        "deleteNamed": "Delete {name}"
       }
     },
     "delete": {
@@ -3302,6 +3450,7 @@
       "email": "Email",
       "role": "Role",
       "branch": "Branch",
+      "assignment": "Branch / Inventory",
       "status": "Status",
       "actions": "Actions"
     },
@@ -3392,17 +3541,20 @@
       "addTitle": "Add employee",
       "editTitle": "Edit employee",
       "createDescription": "Enter the employee details and choose their role.",
-      "editDescription": "Update the employee name, role, or branch assignment.",
+      "editDescription": "Update the employee name, role, or assigned branch or inventory.",
       "name": "Name",
       "namePlaceholder": "Enter employee name",
       "role": "Role",
       "selectRole": "Select a role",
       "branch": "Branch",
       "selectBranch": "Select a branch",
+      "inventory": "Inventory",
+      "selectInventory": "Select an inventory",
       "validation": {
         "nameRequired": "Enter an employee name.",
         "roleRequired": "Select an employee role.",
-        "branchRequired": "Select a branch for this role."
+        "branchRequired": "Select a branch for this role.",
+        "inventoryRequired": "Select an inventory for this role."
       }
     },
     "details": {
@@ -3431,6 +3583,7 @@
       "operationError": "The employee operation could not be completed. Try again.",
       "unauthorized": "Your session has expired or you are not authorized. Sign in again.",
       "branchesError": "Branches could not be loaded for employee assignments.",
+      "inventoriesError": "Inventories could not be loaded for employee assignments.",
       "detailsError": "Employee details could not be loaded. Try again.",
       "detailsLoading": "Loading employee details…"
     },

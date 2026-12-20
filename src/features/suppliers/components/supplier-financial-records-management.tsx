@@ -132,8 +132,14 @@ function formatDate(value: string, locale: Locale, fallback: string) {
 
 export function SupplierFinancialRecordsManagement({
   kind,
+  createRequest = 0,
+  showCreateButton = true,
+  createOnly = false,
 }: {
   kind: RecordKind;
+  createRequest?: number;
+  showCreateButton?: boolean;
+  createOnly?: boolean;
 }) {
   const t = useTranslations("supplierRecords");
   const locale = useLocale() === "ar" ? "ar" : "en";
@@ -311,17 +317,31 @@ export function SupplierFinancialRecordsManagement({
   }, [loadSuppliers]);
 
   useEffect(() => {
+    if (createOnly) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadRecords(page, pageSize, supplierId);
-  }, [dateFrom, dateTo, loadRecords, page, pageSize, supplierId]);
+  }, [createOnly, dateFrom, dateTo, loadRecords, page, pageSize, supplierId]);
 
-  function openCreate() {
+  const openCreate = useCallback(() => {
     if (!permissions.canCreate || suppliers.length === 0) return;
     setEditingRecord(null);
     setFeedback("");
     setError("");
     setEditorOpen(true);
-  }
+  }, [permissions.canCreate, suppliers.length]);
+
+  const lastCreateRequest = useRef(0);
+  useEffect(() => {
+    if (
+      createRequest > 0 &&
+      createRequest !== lastCreateRequest.current &&
+      !isSuppliersLoading &&
+      suppliers.length > 0
+    ) {
+      lastCreateRequest.current = createRequest;
+      openCreate();
+    }
+  }, [createRequest, isSuppliersLoading, openCreate, suppliers.length]);
 
   function openEdit(record: SupplierFinancialRecord) {
     if (!canManage || !record.supplierId?._id) return;
@@ -373,7 +393,7 @@ export function SupplierFinancialRecordsManagement({
       setEditingRecord(null);
       const nextPage = editingRecord ? page : 1;
       if (!editingRecord) setPage(1);
-      await loadRecords(nextPage, pageSize, supplierId);
+      if (!createOnly) await loadRecords(nextPage, pageSize, supplierId);
     } catch (caught) {
       handleApiError(caught, t("feedback.saveError"));
     } finally {
@@ -416,6 +436,18 @@ export function SupplierFinancialRecordsManagement({
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
+      {createOnly && feedback && (
+        <p role="status" className="text-sm text-success">
+          {feedback}
+        </p>
+      )}
+      {createOnly && (error || supplierError) && (
+        <p role="alert" className="text-sm text-destructive">
+          {error || supplierError}
+        </p>
+      )}
+      {!createOnly && (
+        <>
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="type-page-title">
@@ -425,7 +457,7 @@ export function SupplierFinancialRecordsManagement({
             {t(kind === "deposits" ? "depositDescription" : "transactionDescription")}
           </p>
         </div>
-        {permissions.canCreate && (
+        {showCreateButton && permissions.canCreate && (
           <Button
             type="button"
             onClick={openCreate}
@@ -749,7 +781,7 @@ export function SupplierFinancialRecordsManagement({
                 >
                   {t("actions.clearFilter")}
                 </Button>
-              ) : permissions.canCreate ? (
+              ) : showCreateButton && permissions.canCreate ? (
                 <Button
                   type="button"
                   className="mt-5"
@@ -763,6 +795,8 @@ export function SupplierFinancialRecordsManagement({
             </div>
           )}
         </Card>
+      )}
+        </>
       )}
 
       <SupplierRecordFormSheet

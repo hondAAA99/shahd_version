@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Eye, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,7 @@ import { SalesReceiptDetailsSheet } from "./sales-receipt-details-sheet";
 import { SalesReceiptEditDialog } from "./sales-receipt-edit-dialog";
 import { DeferredSalesSection } from "./deferred-sales-section";
 import { CreateSaleSheet } from "./create-sale-sheet";
+import { SalesReceiptRefundSheet } from "./sales-receipt-refund-sheet";
 
 type SalesManagementProps = {
   locale: Locale;
@@ -123,6 +124,7 @@ export function SalesManagement({ locale }: SalesManagementProps) {
     useState<ReceiptApiDocument | null>(null);
   const [deletingReceipt, setDeletingReceipt] =
     useState<ReceiptApiDocument | null>(null);
+  const [refundingReceipt, setRefundingReceipt] = useState<ReceiptApiDocument | null>(null);
   const [createSaleOpen, setCreateSaleOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -525,6 +527,7 @@ export function SalesManagement({ locale }: SalesManagementProps) {
           onView={openReceipt}
           onEdit={setEditingReceipt}
           onDelete={setDeletingReceipt}
+          onRefund={setRefundingReceipt}
           getBranchName={getBranchName}
           onProcessSale={() => setCreateSaleOpen(true)}
         />
@@ -588,6 +591,15 @@ export function SalesManagement({ locale }: SalesManagementProps) {
         }}
         onConfirm={() => void confirmDelete()}
       />
+      <SalesReceiptRefundSheet
+        receipt={refundingReceipt}
+        locale={locale}
+        onOpenChange={(open) => { if (!open) setRefundingReceipt(null); }}
+        onRefundComplete={() => {
+          setFeedback(t("refund.success"));
+          setRetryCount((count) => count + 1);
+        }}
+      />
         </section>
       )}
     </div>
@@ -609,6 +621,7 @@ function SalesRecordsCard({
   onView,
   onEdit,
   onDelete,
+  onRefund,
   getBranchName,
   onProcessSale,
 }: {
@@ -626,6 +639,7 @@ function SalesRecordsCard({
   onView: (record: SalesManagementRecord) => void;
   onEdit: (record: ReceiptApiDocument) => void;
   onDelete: (record: ReceiptApiDocument) => void;
+  onRefund: (record: ReceiptApiDocument) => void;
   getBranchName: (receipt: ReceiptApiDocument) => string;
   onProcessSale: () => void;
 }) {
@@ -794,8 +808,10 @@ function SalesRecordsCard({
               </thead>
               <tbody className="divide-y divide-border">
                 {records.map((record) => {
-                  const amount =
-                    record.price_after_sale ?? record.receiptPrice;
+                  const grossAmount = record.price_after_sale ?? record.receiptPrice;
+                  const amount = grossAmount === undefined
+                    ? undefined
+                    : Math.max(0, grossAmount - (record.refundedAmount ?? 0));
                   const status = (record.status ?? "") as ReceiptSaleStatus;
                   const statusKey = getReceiptStatusTranslationKey(status);
                   return (
@@ -853,6 +869,11 @@ function SalesRecordsCard({
                           >
                             <Eye aria-hidden="true" />
                           </Button>
+                          {(status === "paid" || status === "refunded") && (
+                            <Button type="button" variant="ghost" size="icon" aria-label={t("refund.actionNamed", { reference: record.receiptNumber })} title={t("refund.action")} onClick={() => onRefund(record)}>
+                              <RotateCcw aria-hidden="true" />
+                            </Button>
+                          )}
                           {isAdmin && (
                             <>
                               <Button

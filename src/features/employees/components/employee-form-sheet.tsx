@@ -14,6 +14,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { Branch } from "@/features/branches/types/branch";
+import type { InventoryRecord } from "@/features/inventory/types/inventory";
 import type {
   CreateEmployeeInput,
   EmployeeItem,
@@ -25,6 +26,9 @@ type EmployeeFormSheetProps = {
   employee: EmployeeItem | null;
   branches: Branch[];
   branchesLoading: boolean;
+  inventories: InventoryRecord[];
+  inventoriesLoading: boolean;
+  inventoriesError: string;
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: CreateEmployeeInput) => Promise<void>;
@@ -43,6 +47,9 @@ export function EmployeeFormSheet({
   employee,
   branches,
   branchesLoading,
+  inventories,
+  inventoriesLoading,
+  inventoriesError,
   isSubmitting,
   onOpenChange,
   onSubmit,
@@ -61,6 +68,11 @@ export function EmployeeFormSheet({
     role === "cashier" ||
     role === "sales-man" ||
     role === "maintenance-worker";
+  const inventoryRequired = role === "inventory-man";
+  const assignmentLoading = inventoryRequired ? inventoriesLoading : branchesLoading;
+  const hasAssignmentOptions = inventoryRequired
+    ? inventories.length > 0
+    : branches.length > 0;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,8 +80,8 @@ export function EmployeeFormSheet({
       name: !name.trim(),
       role: !role,
       branch:
-        branchRequired &&
-        !branches.some((branch) => branch._id === branchId),
+        (branchRequired && !branches.some((branch) => branch._id === branchId)) ||
+        (inventoryRequired && !inventories.some((inventory) => inventory._id === branchId)),
     };
 
     if (nextErrors.name || nextErrors.role || nextErrors.branch || !role) {
@@ -81,7 +93,7 @@ export function EmployeeFormSheet({
     onSubmit({
       name: name.trim(),
       role,
-      ...(branchRequired && { branchId }),
+      ...((branchRequired || inventoryRequired) && { branchId }),
     });
   }
 
@@ -208,7 +220,47 @@ export function EmployeeFormSheet({
                 </select>
                 {errors.branch && (
                   <p id="employee-branch-error" role="alert" className="text-sm text-destructive">
-                    {t("form.validation.branchRequired")}
+                    {inventoryRequired
+                      ? t("form.validation.inventoryRequired")
+                      : t("form.validation.branchRequired")}
+                  </p>
+                )}
+              </div>
+            )}
+            {inventoryRequired && (
+              <div className="space-y-2">
+                <label htmlFor="employee-inventory" className="text-sm font-medium">
+                  {t("form.inventory")}
+                </label>
+                <select
+                  id="employee-inventory"
+                  name="branchId"
+                  value={branchId}
+                  disabled={isSubmitting || inventoriesLoading || inventories.length === 0}
+                  onChange={(event) => {
+                    setBranchId(event.currentTarget.value);
+                    setErrors((current) => ({ ...current, branch: false }));
+                  }}
+                  aria-required="true"
+                  aria-invalid={errors.branch}
+                  aria-describedby={errors.branch ? "employee-inventory-error" : undefined}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                >
+                  <option value="">{t("form.selectInventory")}</option>
+                  {inventories.map((inventory) => (
+                    <option key={inventory._id} value={inventory._id}>
+                      {inventory.name}
+                    </option>
+                  ))}
+                </select>
+                {inventoriesError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {inventoriesError}
+                  </p>
+                )}
+                {errors.branch && (
+                  <p id="employee-inventory-error" role="alert" className="text-sm text-destructive">
+                    {t("form.validation.inventoryRequired")}
                   </p>
                 )}
               </div>
@@ -227,8 +279,8 @@ export function EmployeeFormSheet({
               type="submit"
               disabled={
                 isSubmitting ||
-                (branchRequired &&
-                  (branchesLoading || branches.length === 0))
+                ((branchRequired || inventoryRequired) &&
+                  (assignmentLoading || !hasAssignmentOptions))
               }
             >
               {employee ? t("actions.saveChanges") : t("actions.create")}

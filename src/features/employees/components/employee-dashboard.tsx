@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { BranchSuppliesHistory } from "@/features/branches/components/branch-supplies-history";
+import { BranchSafesPanel } from "@/features/branches/components/branch-safes-panel";
 import { EmployeeBranchSupplyStatusPanel } from "./employee-branch-supply-status-panel";
 import { EmployeeMaintenanceRecordsPanel } from "./employee-maintenance-records-panel";
 import { EmployeeSalesRecordsPanel } from "./employee-sales-records-panel";
@@ -105,6 +106,7 @@ export function EmployeeDashboard() {
           user.branchId ? (
             <>
               <EmployeeBranchSupplyStatusPanel branchId={user.branchId} />
+              <BranchSafesPanel branchId={user.branchId} />
               <BranchSuppliesHistory
                 branches={[]}
                 canManage={false}

@@ -1,5 +1,5 @@
 import { ApiClientError, apiClient } from "@/lib/api-client";
-import type { Branch, BranchDetails, BranchSupply } from "../types/branch";
+import type { Branch, BranchDetails, BranchSafe, BranchSupply } from "../types/branch";
 
 type BranchApiItem = {
   _id: string;
@@ -162,4 +162,37 @@ export async function deleteBranchFromApi(
   id: string,
 ): Promise<{ message: string }> {
   return apiClient.del<{ message: string }>(`/branch/${id}`, { token });
+}
+
+export async function listBranchSafesFromApi(
+  token: string,
+  branchId?: string,
+): Promise<BranchSafe[]> {
+  return apiClient.get<BranchSafe[]>("/branch/safes", {
+    token,
+    cache: "no-store",
+    params: branchId ? { branchId } : undefined,
+  });
+}
+
+export async function createBranchSafeOnApi(
+  token: string,
+  request: { branchId?: string; name: string; money_amount: number },
+): Promise<BranchSafe> {
+  return apiClient.post<BranchSafe>("/branch/safes", request, { token });
+}
+
+export async function updateBranchSafeOnApi(
+  token: string,
+  id: string,
+  request: { name: string; money_amount: number },
+): Promise<BranchSafe> {
+  return apiClient.patch<BranchSafe>(`/branch/safes/${id}`, request, { token });
+}
+
+export async function deleteBranchSafeFromApi(
+  token: string,
+  id: string,
+): Promise<{ message: string }> {
+  return apiClient.del<{ message: string }>(`/branch/safes/${id}`, { token });
 }

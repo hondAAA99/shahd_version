@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CreditCard, Eye, LoaderCircle, Plus, Search } from "lucide-react";
+import { CreditCard, Eye, LoaderCircle, Plus, RotateCcw, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   useCallback,
@@ -42,6 +42,7 @@ import {
 } from "../services/sales-api-service";
 import { CreateSaleSheet } from "./create-sale-sheet";
 import { SalesReceiptDetailsSheet } from "./sales-receipt-details-sheet";
+import { SalesReceiptRefundSheet } from "./sales-receipt-refund-sheet";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -109,6 +110,7 @@ export function DeferredSalesSection() {
   const [payingSale, setPayingSale] = useState<DeferredSaleRecord | null>(null);
   const [selectedReceipt, setSelectedReceipt] =
     useState<ReceiptApiDocument | null>(null);
+  const [refundingReceipt, setRefundingReceipt] = useState<ReceiptApiDocument | null>(null);
   const [receiptDetails, setReceiptDetails] = useState<ReceiptPrintData | null>(
     null,
   );
@@ -526,6 +528,7 @@ export function DeferredSalesSection() {
                             <CreditCard aria-hidden="true" />
                             {paymentActionLabel}
                           </Button>
+                          {isAdmin && receipt && (receipt.status === "pending" || receipt.status === "paid" || receipt.status === "refunded") && <Button type="button" size="sm" variant="destructive" aria-label={sales("refund.actionNamed", { reference: receiptNumber })} onClick={() => setRefundingReceipt({ ...receipt, receiptNumber })}><RotateCcw aria-hidden="true" />{sales("refund.action")}</Button>}
                         </div>
                       </td>
                     </tr>
@@ -666,6 +669,12 @@ export function DeferredSalesSection() {
           }
         }}
         onEdit={() => {}}
+      />
+      <SalesReceiptRefundSheet
+        receipt={refundingReceipt}
+        locale={locale}
+        onOpenChange={(open) => { if (!open) setRefundingReceipt(null); }}
+        onRefundComplete={() => setRefreshCount((count) => count + 1)}
       />
       <CreateSaleSheet
         key={

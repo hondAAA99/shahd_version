@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { RotateCcw, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
 } from "@/features/sales/services/receipt-adapter";
 import { listReceiptDocuments } from "@/features/sales/services/sales-api-service";
 import type { ReceiptApiDocument, ReceiptDocumentPage } from "@/features/sales/services/sales-api-service";
+import { SalesReceiptRefundSheet } from "@/features/sales/components/sales-receipt-refund-sheet";
 
 const pageLimit = 20;
 
@@ -71,6 +72,7 @@ export function EmployeeSalesRecordsPanel() {
   const [branchId, setBranchId] = useState("");
   const [page, setPage] = useState(1);
   const [retryCount, setRetryCount] = useState(0);
+  const [refundingReceipt, setRefundingReceipt] = useState<ReceiptApiDocument | null>(null);
   const hasInvalidRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
   const missingAuthentication =
     !authLoading && (!token || !user?.id);
@@ -361,12 +363,15 @@ export function EmployeeSalesRecordsPanel() {
                     <th scope="col" className="px-5 py-3.5 text-start font-medium">
                       {t("table.status")}
                     </th>
+                    {user?.role === "cashier" && <th scope="col" className="px-5 py-3.5 text-end font-medium">{cashierT("receipts.actions")}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {records.data.map((record) => {
-                    const amount =
-                      record.price_after_sale ?? record.receiptPrice;
+                    const grossAmount = record.price_after_sale ?? record.receiptPrice;
+                    const amount = grossAmount === undefined
+                      ? undefined
+                      : Math.max(0, grossAmount - (record.refundedAmount ?? 0));
                     const status = record.status ?? "";
                     return (
                       <tr key={record._id} className="transition-colors hover:bg-muted/30">
@@ -405,6 +410,7 @@ export function EmployeeSalesRecordsPanel() {
                             )}
                           </StatusBadge>
                         </td>
+                        {user?.role === "cashier" && <td className="px-3 py-3 text-end">{(status === "paid" || status === "refunded") && <Button type="button" variant="ghost" size="icon" aria-label={cashierT("receipts.refundActionNamed", { reference: record.receiptNumber })} title={cashierT("receipts.refundAction")} onClick={() => setRefundingReceipt(record)}><RotateCcw aria-hidden="true" /></Button>}</td>}
                       </tr>
                     );
                   })}
@@ -458,6 +464,12 @@ export function EmployeeSalesRecordsPanel() {
           </p>
         )}
       </Card>
+      <SalesReceiptRefundSheet
+        receipt={refundingReceipt}
+        locale={locale}
+        onOpenChange={(open) => { if (!open) setRefundingReceipt(null); }}
+        onRefundComplete={() => setRetryCount((current) => current + 1)}
+      />
     </div>
   );
 }

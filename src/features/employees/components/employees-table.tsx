@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CategoryBadge, StatusBadge } from "@/components/ui/list-value-badge";
 import type { Branch } from "@/features/branches/types/branch";
+import type { InventoryRecord } from "@/features/inventory/types/inventory";
 import type {
   EmployeeItem,
   EmployeeListFilters,
@@ -25,6 +26,7 @@ import type {
 type EmployeesTableProps = {
   employees: EmployeePage;
   branches: Branch[];
+  inventories: InventoryRecord[];
   filters: EmployeeListFilters;
   hasEmployees: boolean;
   onFilterChange: (filters: Partial<EmployeeListFilters>) => void;
@@ -50,6 +52,7 @@ const employeeRoles: EmployeeRole[] = [
 export function EmployeesTable({
   employees,
   branches,
+  inventories,
   filters,
   hasEmployees,
   onFilterChange,
@@ -72,6 +75,7 @@ export function EmployeesTable({
     Boolean(filters.role) ||
     filters.active !== undefined;
   const branchNames = new Map(branches.map((branch) => [branch._id, branch.name]));
+  const inventoryNames = new Map(inventories.map((inventory) => [inventory._id, inventory.name]));
 
   function actions(employee: EmployeeItem) {
     return (
@@ -236,7 +240,7 @@ export function EmployeesTable({
                     {t("table.role")}
                   </th>
                   <th scope="col" className="w-[16%] px-5 py-3.5 text-start font-medium">
-                    {t("table.branch")}
+                    {t("table.assignment")}
                   </th>
                   <th scope="col" className="w-[10%] px-5 py-3.5 text-start font-medium">
                     {t("table.status")}
@@ -262,7 +266,9 @@ export function EmployeesTable({
                       <CategoryBadge>{t(`roles.${employee.role}`)}</CategoryBadge>
                     </td>
                     <td className="px-5 py-4">
-                      {branchNames.get(employee.branchId) || t("notAvailable")}
+                      {(employee.role === "inventory-man"
+                        ? inventoryNames.get(employee.branchId)
+                        : branchNames.get(employee.branchId)) || t("notAvailable")}
                     </td>
                     <td className="px-5 py-4">
                       <StatusBadge status={employee.active ? "active" : "inactive"}>

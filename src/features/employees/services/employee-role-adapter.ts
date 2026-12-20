@@ -19,8 +19,9 @@ export function toFrontendEmployeeRole(
   return role === "salesMan" ? "sales-man" : role;
 }
 
-function requiresBranch(role: EmployeeRole): boolean {
+function requiresAssignment(role: EmployeeRole): boolean {
   return (
+    role === "inventory-man" ||
     role === "cashier" ||
     role === "sales-man" ||
     role === "maintenance-worker"
@@ -32,14 +33,18 @@ export function toSwaggerCreateEmployeeDto(
 ): CreateEmployeeDto {
   const role = toBackendEmployeeRole(input.role);
   const branchId = input.branchId?.trim();
-  if (requiresBranch(input.role) && !branchId) {
-    throw new Error("A branch is required for this employee role.");
+  if (requiresAssignment(input.role) && !branchId) {
+    throw new Error(
+      input.role === "inventory-man"
+        ? "An inventory is required for this employee role."
+        : "A branch is required for this employee role.",
+    );
   }
 
   return {
     name: input.name,
     role,
-    ...(requiresBranch(input.role) && branchId ? { branchId } : {}),
+    ...(requiresAssignment(input.role) && branchId ? { branchId } : {}),
   };
 }
 
@@ -51,10 +56,14 @@ export function toSwaggerUpdateEmployeeDto(
   const backendRole = role === undefined ? undefined : toBackendEmployeeRole(role);
   if (
     role !== undefined &&
-    requiresBranch(role) &&
+    requiresAssignment(role) &&
     !normalizedBranchId
   ) {
-    throw new Error("A branch is required for this employee role.");
+    throw new Error(
+      role === "inventory-man"
+        ? "An inventory is required for this employee role."
+        : "A branch is required for this employee role.",
+    );
   }
   if (role === undefined && branchId !== undefined && !normalizedBranchId) {
     throw new Error("A branch is required for this employee role.");
@@ -70,7 +79,7 @@ export function toSwaggerUpdateEmployeeDto(
   return {
     ...(name !== undefined && { name }),
     role: backendRole,
-    ...(requiresBranch(role) && normalizedBranchId
+    ...(requiresAssignment(role) && normalizedBranchId
       ? { branchId: normalizedBranchId }
       : {}),
   };

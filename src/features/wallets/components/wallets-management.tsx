@@ -59,6 +59,7 @@ import {
   type WalletDeleteTarget,
 } from "./wallet-record-sheets";
 import { WalletTypeFormSheet } from "./wallet-type-form-sheet";
+import { WalletCreateWorkflowSheet } from "./wallet-create-workflow-sheet";
 import {
   WalletOperationSheet,
   type WalletOperationKind,
@@ -130,7 +131,13 @@ function Pagination({
   );
 }
 
-export function WalletsManagement() {
+export function WalletsManagement({
+  initialSection = "wallets",
+  hideSectionNavigation = false,
+}: {
+  initialSection?: Section;
+  hideSectionNavigation?: boolean;
+} = {}) {
   const t = useTranslations("wallets");
   const locale = useLocale() as Locale;
   const { token, isLoading: isAuthLoading } = useAuth();
@@ -139,7 +146,7 @@ export function WalletsManagement() {
   const [walletTypes, setWalletTypes] = useState<WalletType[]>([]);
   const [transactionResponse, setTransactionResponse] = useState(EMPTY_TRANSACTION_PAGE);
   const transactions = transactionResponse.data;
-  const [section, setSection] = useState<Section>("wallets");
+  const [section, setSection] = useState<Section>(initialSection);
   const [selectedOperationWalletId, setSelectedOperationWalletId] = useState("");
   const [operationType, setOperationType] = useState<WalletOperationKind | null>(null);
   const [page, setPage] = useState(1);
@@ -152,6 +159,7 @@ export function WalletsManagement() {
   const [transactionDateTo, setTransactionDateTo] = useState("");
   const [transactionPhoneNumber, setTransactionPhoneNumber] = useState("");
   const [walletFormOpen, setWalletFormOpen] = useState(false);
+  const [walletWorkflowOpen, setWalletWorkflowOpen] = useState(false);
   const [typeFormOpen, setTypeFormOpen] = useState(false);
   const [editingWallet, setEditingWallet] = useState<Wallet | null>(null);
   const [editingType, setEditingType] = useState<WalletType | null>(null);
@@ -617,6 +625,51 @@ export function WalletsManagement() {
     }
   }
 
+  async function createWalletTypeInWorkflow(input: WalletTypeInput): Promise<WalletType | null> {
+    if (!token) {
+      setFeedback({ kind: "error", message: t("feedback.unauthorized") });
+      return null;
+    }
+    setIsSubmitting(true);
+    setFeedback(null);
+    try {
+      const createdType = await createWalletType(token, input);
+      setWalletTypes((current) => [
+        createdType,
+        ...current.filter((type) => type.id !== createdType.id),
+      ]);
+      setWalletTypesReloadCounter((current) => current + 1);
+      setFeedback({ kind: "success", message: t("feedback.typeCreated") });
+      return createdType;
+    } catch (error) {
+      setFeedback({ kind: "error", message: error instanceof ApiClientError && error.status === 401 ? t("feedback.unauthorized") : t("feedback.saveError") });
+      return null;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function createWalletInWorkflow(input: WalletInput): Promise<boolean> {
+    if (!token) {
+      setFeedback({ kind: "error", message: t("feedback.unauthorized") });
+      return false;
+    }
+    setIsSubmitting(true);
+    setFeedback(null);
+    try {
+      await createWallet(token, input);
+      setFeedback({ kind: "success", message: t("feedback.walletCreated") });
+      setPage(1);
+      setWalletsReloadCounter((current) => current + 1);
+      return true;
+    } catch (error) {
+      setFeedback({ kind: "error", message: error instanceof ApiClientError && error.status === 401 ? t("feedback.unauthorized") : t("feedback.saveError") });
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   async function handleTypeSubmit(input: WalletTypeInput) {
     if (isSubmitting) return;
     if (!token) {
@@ -941,7 +994,7 @@ export function WalletsManagement() {
   const walletPage = visibleItems as Wallet[];
   const typePage = visibleItems as WalletType[];
   const transactionPage = visibleItems as WalletTransaction[];
-  const sections = ["wallets", "types", "transactions"] as const;
+  const sections = ["wallets", "types"] as const;
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
@@ -955,7 +1008,7 @@ export function WalletsManagement() {
         </div>
       </header>
 
-      <section aria-label={t("futureActions.label")} className="space-y-3">
+      {!hideSectionNavigation && <section aria-label={t("futureActions.label")} className="space-y-3">
         <div className="space-y-2">
           <label htmlFor="wallet-operation-wallet" className="text-sm font-medium">
             {t("futureActions.walletLabel")}
@@ -1015,9 +1068,9 @@ export function WalletsManagement() {
             {t("futureActions.transfer")}
           </Button>
         </div>
-      </section>
+      </section>}
 
-      <div role="tablist" aria-label={t("sections.label")} className="flex gap-1 overflow-x-auto border-b border-border">
+      {!hideSectionNavigation && <div role="tablist" aria-label={t("sections.label")} className="flex gap-1 overflow-x-auto border-b border-border">
         {sections.map((item, index) => (
           <button
             key={item}
@@ -1053,7 +1106,7 @@ export function WalletsManagement() {
             {t(`sections.${item}` as "sections.wallets" | "sections.types" | "sections.transactions")}
           </button>
         ))}
-      </div>
+      </div>}
 
       {feedback && !(
         feedback.kind === "error" &&
@@ -1101,7 +1154,7 @@ export function WalletsManagement() {
                 <Button
                   type="button"
                   disabled={walletTypesLoading}
-                  onClick={() => { setFeedback(null); setEditingWallet(null); setWalletFormOpen(true); }}
+                  onClick={() => { setFeedback(null); setEditingWallet(null); setWalletWorkflowOpen(true); }}
                 >
                   <Plus aria-hidden="true" className="me-2 size-4" />
                   {t("actions.addWallet")}
@@ -1190,7 +1243,7 @@ export function WalletsManagement() {
                   <Button
                     className="mt-4"
                     disabled={walletTypesLoading}
-                    onClick={() => { setFeedback(null); setEditingWallet(null); setWalletFormOpen(true); }}
+                    onClick={() => { setFeedback(null); setEditingWallet(null); setWalletWorkflowOpen(true); }}
                   >
                     <Plus aria-hidden="true" className="me-2 size-4" />
                     {t("actions.addWallet")}
@@ -1472,6 +1525,15 @@ export function WalletsManagement() {
           if (!open) setEditingWallet(null);
         }}
         onSubmit={handleWalletSubmit}
+      />
+      <WalletCreateWorkflowSheet
+        open={walletWorkflowOpen}
+        walletTypes={walletTypes}
+        isSubmitting={isSubmitting}
+        submissionError={feedback?.kind === "error" ? feedback.message : ""}
+        onOpenChange={setWalletWorkflowOpen}
+        onCreateType={createWalletTypeInWorkflow}
+        onCreateWallet={createWalletInWorkflow}
       />
       <WalletTypeFormSheet
         key={typeFormOpen ? `type-${editingType?.id ?? "new"}` : "type-closed"}

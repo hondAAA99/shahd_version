@@ -3,6 +3,7 @@ import {
   ChartNoAxesCombined,
   ContactRound,
   CreditCard,
+  FileText,
   LayoutDashboard,
   ShoppingCart,
   Store,
@@ -137,6 +138,17 @@ export const navigationGroups = [
         href: "/expenses",
         permission: "expenses:read",
         icon: CreditCard,
+      },
+    ],
+  },
+  {
+    id: "reports",
+    items: [
+      {
+        id: "reports",
+        href: "/reports",
+        permission: "reports:read",
+        icon: FileText,
       },
     ],
   },

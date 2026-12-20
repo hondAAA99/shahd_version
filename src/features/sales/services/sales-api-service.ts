@@ -102,6 +102,9 @@ export type ReceiptApiDocument = {
   status?: string;
   comments?: string;
   timestamp?: string;
+  refundedLineItemIds?: string[];
+  refundedAmount?: number;
+  receiptType?: "cashed" | "deferred" | string;
 };
 
 export type ReceiptPage = {
@@ -150,6 +153,14 @@ export type ReceiptDetailsApiResponse = {
   receipt: ReceiptApiDocument;
   lineItems: ReceiptLineItemApi[];
 };
+
+export async function refundReceipt(
+  token: string,
+  receiptId: string,
+  lineItemIds: string[],
+): Promise<{ message: string; refundedAmount: number; status: string }> {
+  return apiClient.post(`/sales/receipts/${receiptId}/refund`, { lineItemIds }, { token });
+}
 
 export type ReceiptDocumentListParams = {
   branchId?: string;

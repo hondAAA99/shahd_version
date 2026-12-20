@@ -37,8 +37,8 @@ export type BranchStockTransferTargetType = 'branch' | 'inventory'
 
 export type BranchStockTransfer = {
   _id: string
-  source: { name: string }
-  target: { name: string }
+  source: { _id: string; name: string }
+  target: { _id: string; name: string }
   targetType: BranchStockTransferTargetType
   stockId: {
     _id: string

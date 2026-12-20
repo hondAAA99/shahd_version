@@ -30,3 +30,10 @@ export type BranchDetails = {
   branch: Branch;
   supply: BranchSupply | null;
 };
+
+export type BranchSafe = {
+  _id: string;
+  branchId: string;
+  name: string;
+  money_amount: number;
+};
