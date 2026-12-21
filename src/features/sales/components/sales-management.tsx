@@ -1,6 +1,15 @@
 "use client";
 
-import { Eye, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import {
+  Banknote,
+  Clock3,
+  Eye,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -125,6 +134,7 @@ export function SalesManagement({ locale }: SalesManagementProps) {
     useState<ReceiptApiDocument | null>(null);
   const [refundingReceipt, setRefundingReceipt] = useState<ReceiptApiDocument | null>(null);
   const [createSaleOpen, setCreateSaleOpen] = useState(false);
+  const [createDeferredSaleOpen, setCreateDeferredSaleOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [operationError, setOperationError] = useState("");
@@ -416,6 +426,40 @@ export function SalesManagement({ locale }: SalesManagementProps) {
       </header>
 
       {isAdmin && (
+        <section aria-label={t("actions.label")}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-24 w-full flex-col gap-2 text-base"
+              disabled={authLoading || !token}
+              onClick={() => {
+                setCreateDeferredSaleOpen(false);
+                setCreateSaleOpen(true);
+              }}
+            >
+              <Banknote aria-hidden="true" className="size-5" />
+              {t("actions.cashed")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-24 w-full flex-col gap-2 text-base"
+              disabled={authLoading || !token}
+              onClick={() => {
+                setCreateSaleOpen(false);
+                setActiveSection("deferred");
+                setCreateDeferredSaleOpen(true);
+              }}
+            >
+              <Clock3 aria-hidden="true" className="size-5" />
+              {t("actions.deferred")}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {isAdmin && (
         <div
           role="tablist"
           aria-label={t("sections.label")}
@@ -431,7 +475,10 @@ export function SalesManagement({ locale }: SalesManagementProps) {
               id={`sales-tab-${section}`}
               variant={activeSection === section ? "default" : "ghost"}
               className="rounded-b-none"
-              onClick={() => setActiveSection(section)}
+              onClick={() => {
+                if (section !== "deferred") setCreateDeferredSaleOpen(false);
+                setActiveSection(section);
+              }}
             >
               {t(`sections.${section}`)}
             </Button>
@@ -445,7 +492,11 @@ export function SalesManagement({ locale }: SalesManagementProps) {
           role="tabpanel"
           aria-labelledby="sales-tab-deferred"
         >
-          <DeferredSalesSection />
+          <DeferredSalesSection
+            createSaleOpen={createDeferredSaleOpen}
+            onCreateSaleOpenChange={setCreateDeferredSaleOpen}
+            showCreateSaleButton={false}
+          />
         </section>
       )}
 
@@ -518,11 +569,10 @@ export function SalesManagement({ locale }: SalesManagementProps) {
           onDelete={setDeletingReceipt}
           onRefund={setRefundingReceipt}
           getBranchName={getBranchName}
-          onProcessSale={() => setCreateSaleOpen(true)}
         />
       )}
 
-      {visibleSection === "records" && isAdmin && createSaleOpen && (
+      {isAdmin && createSaleOpen && (
         <CreateSaleSheet
           open={createSaleOpen}
           locale={locale}
@@ -612,7 +662,6 @@ function SalesRecordsCard({
   onDelete,
   onRefund,
   getBranchName,
-  onProcessSale,
 }: {
   records: SalesManagementRecord[];
   meta: SalesManagementPage["meta"];
@@ -630,7 +679,6 @@ function SalesRecordsCard({
   onDelete: (record: ReceiptApiDocument) => void;
   onRefund: (record: ReceiptApiDocument) => void;
   getBranchName: (receipt: ReceiptApiDocument) => string;
-  onProcessSale: () => void;
 }) {
   return (
     <Card className="gap-0 overflow-hidden p-0">
@@ -644,14 +692,6 @@ function SalesRecordsCard({
             <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
               {t("records.count", { count: meta.totalDoc })}
             </span>
-            {isAdmin && (
-              <div className="flex flex-col items-end gap-1">
-                <Button type="button" onClick={onProcessSale}>
-                  <Plus aria-hidden="true" />
-                  {t("records.processSale")}
-                </Button>
-              </div>
-            )}
           </div>
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">

@@ -88,7 +88,17 @@ function getReceiptId(value: DeferredSaleRecord["receiptId"]): string | null {
   return typeof value === "string" ? value : (value?._id ?? null);
 }
 
-export function DeferredSalesSection() {
+type DeferredSalesSectionProps = {
+  createSaleOpen?: boolean;
+  onCreateSaleOpenChange?: (open: boolean) => void;
+  showCreateSaleButton?: boolean;
+};
+
+export function DeferredSalesSection({
+  createSaleOpen: controlledCreateSaleOpen,
+  onCreateSaleOpenChange,
+  showCreateSaleButton = true,
+}: DeferredSalesSectionProps = {}) {
   const t = useTranslations("salesManagement.deferredSales");
   const sales = useTranslations("salesManagement");
   const cashier = useTranslations("cashierDashboard");
@@ -97,7 +107,9 @@ export function DeferredSalesSection() {
   const { token, user, isLoading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
   const [records, setRecords] = useState<DeferredSaleRecord[]>([]);
-  const [createSaleOpen, setCreateSaleOpen] = useState(false);
+  const [internalCreateSaleOpen, setInternalCreateSaleOpen] = useState(false);
+  const createSaleOpen = controlledCreateSaleOpen ?? internalCreateSaleOpen;
+  const setCreateSaleOpen = onCreateSaleOpenChange ?? setInternalCreateSaleOpen;
   const [clientPhoneSearch, setClientPhoneSearch] = useState("");
   const [debouncedClientPhoneSearch, setDebouncedClientPhoneSearch] =
     useState("");
@@ -416,14 +428,16 @@ export function DeferredSalesSection() {
                   {t("count", { count: meta.totalDoc })}
                 </span>
               )}
-              <Button
-                type="button"
-                disabled={!canCreateSale}
-                onClick={() => setCreateSaleOpen(true)}
-              >
-                <Plus aria-hidden="true" />
-                {t(isAdmin ? "create.processButton" : "create.button")}
-              </Button>
+              {showCreateSaleButton && (
+                <Button
+                  type="button"
+                  disabled={!canCreateSale}
+                  onClick={() => setCreateSaleOpen(true)}
+                >
+                  <Plus aria-hidden="true" />
+                  {t("create.button")}
+                </Button>
+              )}
             </div>
           </div>
           {user?.role === "cashier" && (

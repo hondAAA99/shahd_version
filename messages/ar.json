@@ -1591,7 +1591,6 @@
       },
       "create": {
         "button": "إنشاء بيع آجل",
-        "processButton": "معالجة بيع آجل",
         "branchForSale": "فرع البيع الجديد",
         "selectBranch": "اختر فرعًا",
         "branchesLoading": "جارٍ تحميل الفروع…",
@@ -1634,8 +1633,7 @@
       "count": "{count, plural, zero {لا توجد إيصالات} one {إيصال واحد} two {إيصالان} few {{count, number, western} إيصالات} many {{count, number, western} إيصالًا} other {{count, number, western} إيصال}}",
       "page": "الصفحة {current} من {total}",
       "emptyTitle": "لم يتم العثور على مبيعات",
-      "emptyDescription": "جرّب تغيير البحث أو عوامل التصفية.",
-      "processSale": "معالجة عملية بيع"
+      "emptyDescription": "جرّب تغيير البحث أو عوامل التصفية."
     },
     "filters": {
       "search": "البحث برقم الإيصال",
@@ -1751,6 +1749,9 @@
       "noProductData": "إجماليات المنتجات غير متاحة لأن الإيصالات الحالية لا تتضمن تفاصيل المنتجات."
     },
     "actions": {
+      "label": "إجراءات المبيعات",
+      "cashed": "نقدي",
+      "deferred": "آجل",
       "retry": "إعادة المحاولة",
       "previous": "السابق",
       "next": "التالي",

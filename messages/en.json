@@ -1592,7 +1592,6 @@
       },
       "create": {
         "button": "Create deferred sale",
-        "processButton": "Process a deferred sale",
         "branchForSale": "Branch for new sale",
         "selectBranch": "Select a branch",
         "branchesLoading": "Loading branches…",
@@ -1635,8 +1634,7 @@
       "count": "{count, plural, one {{count, number, western} receipt} other {{count, number, western} receipts}}",
       "page": "Page {current} of {total}",
       "emptyTitle": "No sales found",
-      "emptyDescription": "Try changing the search or filters.",
-      "processSale": "Process a sale"
+      "emptyDescription": "Try changing the search or filters."
     },
     "filters": {
       "search": "Search by receipt number",
@@ -1752,6 +1750,9 @@
       "noProductData": "Product totals are unavailable because the existing receipts do not include item details."
     },
     "actions": {
+      "label": "Sales actions",
+      "cashed": "Cashed",
+      "deferred": "Deferred",
       "retry": "Retry",
       "previous": "Previous",
       "next": "Next",
