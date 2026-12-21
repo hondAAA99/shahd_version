@@ -23,12 +23,13 @@ import { getReceiptRelationshipId } from "../services/receipt-adapter";
 
 type Props = {
   receipt: ReceiptApiDocument | null;
+  deferredRemainingAmount?: number;
   locale: Locale;
   onOpenChange: (open: boolean) => void;
   onRefundComplete: () => void;
 };
 
-export function SalesReceiptRefundSheet({ receipt, locale, onOpenChange, onRefundComplete }: Props) {
+export function SalesReceiptRefundSheet({ receipt, deferredRemainingAmount, locale, onOpenChange, onRefundComplete }: Props) {
   const t = useTranslations("salesManagement.refund");
   const currentLocale = useLocale() === "ar" ? "ar" : "en";
   const router = useRouter();
@@ -103,10 +104,6 @@ export function SalesReceiptRefundSheet({ receipt, locale, onOpenChange, onRefun
     void Promise.resolve().then(async () => {
       if (!active) return;
       setSafesLoadError("");
-      if (pendingDeferred) {
-        setSafesLoadState("ready");
-        return;
-      }
       if (!token || !branchId) {
         setSafesLoadState("error");
         setSafesLoadError(t("safesLoadError"));
@@ -132,19 +129,34 @@ export function SalesReceiptRefundSheet({ receipt, locale, onOpenChange, onRefun
     return () => {
       active = false;
     };
-  }, [branchId, currentDetails, pendingDeferred, router, safesRetry, t, token]);
+  }, [branchId, currentDetails, router, safesRetry, t, token]);
 
   const alreadyRefunded = new Set(
     currentDetails?.receipt.refundedLineItemIds ?? [],
   );
-  const selectedTotal = currentDetails?.lineItems.reduce((sum, item) => {
-    if (!selectedIds.includes(item._id)) return sum;
-    return (
-      sum +
-      item.lineTotal *
-        (1 - Number(currentDetails.receipt.sale_perc ?? 0) / 100)
-    );
-  }, 0) ?? 0;
+  const receiptTotal = Number(
+    currentDetails?.receipt.price_after_sale ??
+      Number(currentDetails?.receipt.receiptPrice ?? 0) *
+        (1 - Number(currentDetails?.receipt.sale_perc ?? 0) / 100),
+  );
+  const selectedTotal = pendingDeferred
+    ? Math.max(
+        0,
+        Number(
+          (
+            receiptTotal -
+            Number(deferredRemainingAmount ?? receiptTotal)
+          ).toFixed(2),
+        ),
+      )
+    : currentDetails?.lineItems.reduce((sum, item) => {
+        if (!selectedIds.includes(item._id)) return sum;
+        return (
+          sum +
+          item.lineTotal *
+            (1 - Number(currentDetails.receipt.sale_perc ?? 0) / 100)
+        );
+      }, 0) ?? 0;
 
   async function submitRefund() {
     if (
@@ -152,7 +164,8 @@ export function SalesReceiptRefundSheet({ receipt, locale, onOpenChange, onRefun
       !receipt ||
       !currentDetails ||
       selectedIds.length === 0 ||
-      (!pendingDeferred && (!safeId || safesLoadState !== "ready"))
+      !safeId ||
+      safesLoadState !== "ready"
     ) {
       return;
     }
@@ -163,7 +176,7 @@ export function SalesReceiptRefundSheet({ receipt, locale, onOpenChange, onRefun
         token,
         receipt._id,
         selectedIds,
-        pendingDeferred ? undefined : safeId,
+        safeId,
       );
       onRefundComplete();
       onOpenChange(false);
@@ -196,57 +209,55 @@ export function SalesReceiptRefundSheet({ receipt, locale, onOpenChange, onRefun
               {loading ? <p role="status" className="text-muted-foreground">{t("loading")}</p> : loadError ? <div className="space-y-3"><p role="alert" className="text-destructive">{loadError}</p><Button type="button" variant="outline" onClick={() => setLoadRetry((count) => count + 1)}>{t("retry")}</Button></div> : currentDetails && <>
                 {pendingDeferred && <p className="text-sm text-muted-foreground">{t("pendingDeferredFullOnly")}</p>}
                 <Card className="gap-0 overflow-hidden p-0"><CardContent className="overflow-x-auto p-0"><table className="w-full text-start text-sm"><thead className="bg-muted/40"><tr className="border-b border-border"><th className="px-4 py-3 text-start">{t("select")}</th><th className="px-4 py-3 text-start">{t("product")}</th><th className="px-4 py-3 text-center">{t("quantity")}</th><th className="px-4 py-3 text-end">{t("amount")}</th></tr></thead><tbody className="divide-y divide-border">{currentDetails.lineItems.map((item) => { const refunded = alreadyRefunded.has(item._id); const checked = selectedIds.includes(item._id); const amount = item.lineTotal * (1 - Number(currentDetails.receipt.sale_perc ?? 0) / 100); return <tr key={item._id}><td className="px-4 py-3"><input type="checkbox" checked={checked} disabled={refunded || submitting || pendingDeferred} aria-label={t("selectProduct", { name: item.productName ?? t("unknownProduct") })} onChange={(event) => setSelectedIds((current) => event.currentTarget.checked ? [...current, item._id] : current.filter((id) => id !== item._id))} /></td><th className="px-4 py-3 text-start font-medium">{item.productName ?? t("unknownProduct")}{refunded && <span className="ms-2 text-xs text-muted-foreground">{t("alreadyRefunded")}</span>}</th><td dir="ltr" className="px-4 py-3 text-center tabular-nums">{item.quantity}</td><td dir="ltr" className="px-4 py-3 text-end tabular-nums">{formatCurrency(amount, currentLocale)}</td></tr>; })}</tbody></table></CardContent></Card>
-                {!pendingDeferred && (
-                  <div className="space-y-2">
-                    <label htmlFor="refund-branch-safe" className="text-sm font-medium">
-                      {t("safe")}
-                    </label>
-                    <select
-                      id="refund-branch-safe"
-                      value={safeId}
-                      disabled={safesLoadState !== "ready" || submitting}
-                      onChange={(event) => setSafeId(event.currentTarget.value)}
-                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-                    >
-                      <option value="">{t("selectSafe")}</option>
-                      {branchSafes.map((safe) => (
-                        <option key={safe._id} value={safe._id}>
-                          {safe.name} — {formatCurrency(safe.money_amount, currentLocale)}
-                        </option>
-                      ))}
-                    </select>
-                    {safesLoadState === "loading" && (
-                      <p role="status" className="text-xs text-muted-foreground">
-                        {t("safesLoading")}
+                <div className="space-y-2">
+                  <label htmlFor="refund-branch-safe" className="text-sm font-medium">
+                    {t("safe")}
+                  </label>
+                  <select
+                    id="refund-branch-safe"
+                    value={safeId}
+                    disabled={safesLoadState !== "ready" || submitting}
+                    onChange={(event) => setSafeId(event.currentTarget.value)}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                  >
+                    <option value="">{t("selectSafe")}</option>
+                    {branchSafes.map((safe) => (
+                      <option key={safe._id} value={safe._id}>
+                        {safe.name} — {formatCurrency(safe.money_amount, currentLocale)}
+                      </option>
+                    ))}
+                  </select>
+                  {safesLoadState === "loading" && (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      {t("safesLoading")}
+                    </p>
+                  )}
+                  {safesLoadState === "error" && (
+                    <div className="flex items-center justify-between gap-2">
+                      <p role="alert" className="text-xs text-destructive">
+                        {safesLoadError}
                       </p>
-                    )}
-                    {safesLoadState === "error" && (
-                      <div className="flex items-center justify-between gap-2">
-                        <p role="alert" className="text-xs text-destructive">
-                          {safesLoadError}
-                        </p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setSafesRetry((count) => count + 1)}
-                        >
-                          {t("retrySafes")}
-                        </Button>
-                      </div>
-                    )}
-                    {safesLoadState === "ready" && branchSafes.length === 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        {t("safesEmpty")}
-                      </p>
-                    )}
-                  </div>
-                )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSafesRetry((count) => count + 1)}
+                      >
+                        {t("retrySafes")}
+                      </Button>
+                    </div>
+                  )}
+                  {safesLoadState === "ready" && branchSafes.length === 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {t("safesEmpty")}
+                    </p>
+                  )}
+                </div>
                 <p className="text-sm font-semibold">{t("selectedTotal", { amount: formatCurrency(selectedTotal, currentLocale) })}</p>
               </>}
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             </div>
-            <footer className="flex shrink-0 justify-end gap-2 border-t border-border p-4 sm:p-5"><Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>{t("cancel")}</Button><Button type="button" variant="destructive" onClick={() => void submitRefund()} disabled={loading || !currentDetails || selectedIds.length === 0 || (!pendingDeferred && (!safeId || safesLoadState !== "ready")) || submitting}>{submitting ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}{submitting ? t("processing") : t("confirm")}</Button></footer>
+            <footer className="flex shrink-0 justify-end gap-2 border-t border-border p-4 sm:p-5"><Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>{t("cancel")}</Button><Button type="button" variant="destructive" onClick={() => void submitRefund()} disabled={loading || !currentDetails || selectedIds.length === 0 || !safeId || safesLoadState !== "ready" || submitting}>{submitting ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}{submitting ? t("processing") : t("confirm")}</Button></footer>
           </>}
         </Dialog.Popup>
       </Dialog.Portal>

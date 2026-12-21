@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/routing";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import type { ReceiptSaleStatus } from "@/features/dashboard/types/cashier-dashboard";
 import { getReceiptStatusTranslationKey } from "@/features/dashboard/utils/receipt-labels";
 
@@ -15,10 +15,13 @@ export type ReceiptPrintDocumentData = {
   branchName?: string;
   clientName?: string;
   clientPhoneNumber?: string;
+  safeName?: string;
   paymentMethod?: string;
   comments?: string;
   subtotal?: number;
   discount?: number;
+  salePercentage?: number;
+  allowedSalePercentage?: number;
   totalAmount?: number;
   items: Array<{
     productId?: string;
@@ -119,6 +122,9 @@ export function ReceiptPrintDocument({
             direction="ltr"
           />
         )}
+        {receipt.safeName && (
+          <ReceiptField label={workflow("safe")} value={receipt.safeName} />
+        )}
         {paymentMethodLabel && (
           <ReceiptField
             label={t("receipts.paymentMethod")}
@@ -188,6 +194,18 @@ export function ReceiptPrintDocument({
               label={t("receipts.discount")}
               value={formatCurrency(receipt.discount, locale)}
               direction="ltr"
+            />
+          )}
+          {receipt.salePercentage !== undefined && (
+            <ReceiptField
+              label={t("receipts.salePercentage")}
+              value={`${formatNumber(receipt.salePercentage, locale)}%`}
+            />
+          )}
+          {receipt.allowedSalePercentage !== undefined && (
+            <ReceiptField
+              label={t("receipts.allowedSalePercentage")}
+              value={`${formatNumber(receipt.allowedSalePercentage, locale)}%`}
             />
           )}
           {receipt.totalAmount !== undefined && (

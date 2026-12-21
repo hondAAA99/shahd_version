@@ -20,7 +20,6 @@ import {
   getReceiptPaymentTranslationKey,
   getReceiptStatusTranslationKey,
 } from "@/features/dashboard/utils/receipt-labels";
-import { SalesStatisticsPanel } from "@/features/dashboard/components/sales-statistics-panel";
 import type {
   ReceiptPaymentMethod,
   ReceiptSaleStatus,
@@ -101,9 +100,9 @@ export function SalesManagement({ locale }: SalesManagementProps) {
   const router = useRouter();
   const { token, user, isLoading: authLoading } = useAuth();
   const isAdmin = user?.role === "admin";
-  const [activeSection, setActiveSection] = useState<
-    "dashboard" | "records" | "deferred"
-  >("dashboard");
+  const [activeSection, setActiveSection] = useState<"records" | "deferred">(
+    "records",
+  );
   const visibleSection = isAdmin ? activeSection : "records";
   const [filters, setFilters] =
     useState<SalesManagementFilters>(initialFilters);
@@ -422,7 +421,7 @@ export function SalesManagement({ locale }: SalesManagementProps) {
           aria-label={t("sections.label")}
           className="flex flex-wrap gap-2 border-b border-border"
         >
-          {(["dashboard", "records", "deferred"] as const).map((section) => (
+          {(["records", "deferred"] as const).map((section) => (
             <Button
               key={section}
               type="button"
@@ -438,16 +437,6 @@ export function SalesManagement({ locale }: SalesManagementProps) {
             </Button>
           ))}
         </div>
-      )}
-
-      {visibleSection === "dashboard" && (
-        <section
-          id="sales-panel-dashboard"
-          role="tabpanel"
-          aria-labelledby="sales-tab-dashboard"
-        >
-          <SalesStatisticsPanel />
-        </section>
       )}
 
       {visibleSection === "deferred" && (

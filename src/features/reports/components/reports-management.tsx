@@ -13,11 +13,13 @@ import { MaintenanceSpareTransferHistory } from "@/features/maintenance/componen
 import { SupplierFinancialRecordsManagement } from "@/features/suppliers/components/supplier-financial-records-management";
 import { TransfersManagement } from "@/features/transfers/components/transfers-management";
 import { WalletsManagement } from "@/features/wallets/components/wallets-management";
+import { SalesStatisticsPanel } from "@/features/dashboard/components/sales-statistics-panel";
 
-type ReportGroup = "inventory" | "suppliers" | "branches" | "employees" | "wallets";
-type ReportItem = "stockHistory" | "stockTransfers" | "inventorySpareTransfers" | "supplierTransactions" | "supplyHistory" | "branchStockTransfers" | "sessionHistory" | "walletTransactions";
+type ReportGroup = "sales" | "inventory" | "suppliers" | "branches" | "employees" | "wallets";
+type ReportItem = "salesDashboard" | "stockHistory" | "stockTransfers" | "inventorySpareTransfers" | "supplierTransactions" | "supplyHistory" | "branchStockTransfers" | "sessionHistory" | "walletTransactions";
 
 const itemsByGroup: Record<ReportGroup, readonly ReportItem[]> = {
+  sales: ["salesDashboard"],
   inventory: ["stockHistory", "stockTransfers", "inventorySpareTransfers"],
   suppliers: ["supplierTransactions"],
   branches: ["supplyHistory", "branchStockTransfers"],
@@ -29,12 +31,12 @@ export function ReportsManagement() {
   const t = useTranslations("reports");
   const { token, user } = useAuth();
   const allowedGroups = useMemo<ReportGroup[]>(() => {
-    if (user?.role === "admin") return ["inventory", "suppliers", "branches", "employees", "wallets"];
+    if (user?.role === "admin") return ["sales", "inventory", "suppliers", "branches", "employees", "wallets"];
     if (user?.role === "inventory-man") return ["inventory", "suppliers"];
     if (user?.role === "cashier") return ["branches"];
     return [];
   }, [user?.role]);
-  const [selectedGroup, setSelectedGroup] = useState<ReportGroup>("inventory");
+  const [selectedGroup, setSelectedGroup] = useState<ReportGroup>("sales");
   const [selectedItems, setSelectedItems] = useState<Partial<Record<ReportGroup, ReportItem>>>({});
   const [branches, setBranches] = useState<Branch[]>([]);
   const group = allowedGroups.includes(selectedGroup) ? selectedGroup : allowedGroups[0];
@@ -76,6 +78,7 @@ export function ReportsManagement() {
             ))}
           </nav>
           <div id={`reports-content-${selectedItem}`} role="tabpanel" aria-labelledby={`reports-item-${selectedItem}`} tabIndex={0}>
+            {selectedItem === "salesDashboard" && <SalesStatisticsPanel />}
             {selectedItem === "stockHistory" && <StockHistoryManagement />}
             {selectedItem === "stockTransfers" && <TransfersManagement showCreateButton={false} />}
             {selectedItem === "inventorySpareTransfers" && <MaintenanceSpareTransferHistory kind="inventory" />}

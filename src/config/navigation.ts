@@ -1,6 +1,5 @@
 import {
   Building2,
-  ChartNoAxesCombined,
   ContactRound,
   CreditCard,
   FileText,
@@ -99,12 +98,6 @@ export const navigationGroups = [
   {
     id: "sales",
     items: [
-      {
-        id: "salesDashboard",
-        href: "/sales/dashboard",
-        permission: "sales-dashboard:read",
-        icon: ChartNoAxesCombined,
-      },
       {
         id: "salesManagement",
         href: "/sales",

@@ -14,6 +14,7 @@ export type ProcessSaleRequest = {
   client_phone_number: string;
   lineItems: SaleLineItemRequest[];
   client_name?: string;
+  comments?: string;
   branchId: string;
 };
 
@@ -63,7 +64,7 @@ export type PayDeferredSaleResponse = {
 
 export async function payDeferredSale(
   token: string,
-  request: { deferredSaleId: string; paidAmount: number },
+  request: { deferredSaleId: string; paidAmount: number; safeId: string },
 ): Promise<PayDeferredSaleResponse> {
   return apiClient.post<PayDeferredSaleResponse>(
     "/sales/deferred/confirm",
@@ -159,11 +160,11 @@ export async function refundReceipt(
   token: string,
   receiptId: string,
   lineItemIds: string[],
-  safeId?: string,
+  safeId: string,
 ): Promise<{ message: string; refundedAmount: number; status: string }> {
   return apiClient.post(
     `/sales/receipts/${receiptId}/refund`,
-    { lineItemIds, ...(safeId ? { safeId } : {}) },
+    { lineItemIds, safeId },
     { token },
   );
 }
@@ -248,6 +249,17 @@ export async function confirmSale(
   return apiClient.post<ConfirmSaleResponse>(
     "/sales/confirm",
     { ...request, paymentMethod },
+    { token },
+  );
+}
+
+export async function confirmDeferredSale(
+  token: string,
+  request: { receiptId: string; desiredSalePercentage: string },
+): Promise<ConfirmSaleResponse> {
+  return apiClient.post<ConfirmSaleResponse>(
+    "/sales/deferred/receipts/confirm",
+    request,
     { token },
   );
 }

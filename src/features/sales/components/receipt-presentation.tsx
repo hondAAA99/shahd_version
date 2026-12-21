@@ -19,8 +19,11 @@ export type ReceiptPresentationData = {
   timestamp?: string;
   status?: ReceiptSaleStatus;
   salesmanName?: string;
+  clientName?: string;
+  clientPhoneNumber?: string;
   cashierName?: string;
   branchName?: string;
+  safeName?: string;
   employeeId?: string;
   clientId?: string;
   branchId?: string;
@@ -48,6 +51,7 @@ type ReceiptPresentationProps = {
   receipt: ReceiptPresentationData;
   locale: Locale;
   discountControl?: ReactNode;
+  salePercentageControl?: ReactNode;
   paymentMethodControl?: ReactNode;
 };
 
@@ -55,9 +59,11 @@ export function ReceiptPresentation({
   receipt,
   locale,
   discountControl,
+  salePercentageControl,
   paymentMethodControl,
 }: ReceiptPresentationProps) {
   const t = useTranslations("cashierDashboard");
+  const workflow = useTranslations("saleWorkflow");
   const commonT = useTranslations("common");
   const unavailable = t("receipts.notAvailable");
 
@@ -101,6 +107,19 @@ export function ReceiptPresentation({
         )}
         {receipt.salesmanName && (
           <Detail label={t("receipts.salesman")} value={receipt.salesmanName} />
+        )}
+        {receipt.clientName && (
+          <Detail label={workflow("clientName")} value={receipt.clientName} />
+        )}
+        {receipt.clientPhoneNumber && (
+          <Detail
+            label={workflow("clientPhone")}
+            value={receipt.clientPhoneNumber}
+            direction="ltr"
+          />
+        )}
+        {receipt.safeName && (
+          <Detail label={workflow("safe")} value={receipt.safeName} />
         )}
         {receipt.employeeId && (
           <Detail
@@ -226,10 +245,16 @@ export function ReceiptPresentation({
           </div>
         )}
         {receipt.salePercentage !== undefined && (
-          <SummaryRow
-            label={t("receipts.salePercentage")}
-            value={`${formatNumber(receipt.salePercentage, locale)}%`}
-          />
+          <div className="flex items-center justify-between gap-5">
+            <span className="text-sm text-muted-foreground">
+              {t("receipts.salePercentage")}
+            </span>
+            {salePercentageControl ?? (
+              <span dir="ltr" className="text-sm">
+                {formatNumber(receipt.salePercentage, locale)}%
+              </span>
+            )}
+          </div>
         )}
         {receipt.allowedSalePercentage !== undefined && (
           <SummaryRow
@@ -261,11 +286,21 @@ export function ReceiptPresentation({
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+function Detail({
+  label,
+  value,
+  direction,
+}: {
+  label: string;
+  value: string;
+  direction?: "ltr";
+}) {
   return (
     <div className="min-w-0 space-y-1">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="break-words text-sm">{value}</dd>
+      <dd dir={direction} className="break-words text-sm">
+        {value}
+      </dd>
     </div>
   );
 }

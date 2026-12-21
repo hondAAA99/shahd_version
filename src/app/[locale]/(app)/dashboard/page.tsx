@@ -1,6 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { SalesManagement } from "@/features/sales/components/sales-management";
 import { isLocale, type Locale } from "@/i18n/routing";
 
 type DashboardPageProps = {
@@ -16,6 +15,5 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
 
   const locale: Locale = routeLocale;
   setRequestLocale(locale);
-
-  return <SalesManagement locale={locale} />;
+  redirect(`/${locale}/reports`);
 }

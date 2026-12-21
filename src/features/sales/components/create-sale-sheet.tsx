@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/providers/auth-provider";
-import { createClientOnApi } from "@/features/clients/services/clients-api-service";
+import { getClientByPhoneNumberFromApi } from "@/features/clients/services/clients-api-service";
 import type { BranchInventoryPage } from "@/features/branches/types/branch-inventory";
 import {
   listBranchesFromApi,
@@ -43,6 +43,7 @@ import { ApiClientError } from "@/lib/api-client";
 import {
   cancelReceipt,
   confirmSale,
+  confirmDeferredSale,
   isConfirmSaleOutcomeUnknown,
   processDeferredSale,
   processSale,
@@ -65,8 +66,9 @@ type CreateSaleSheetProps = {
   branchId?: string;
 };
 
-type WorkflowStep = "build" | "receipt" | "client" | "success";
+type WorkflowStep = "build" | "receipt" | "success";
 type LookupState = "loading" | "ready" | "error";
+type ClientLookupStatus = "idle" | "loading" | "found" | "missing" | "error";
 
 const productLookupPageSize = 100;
 
@@ -154,8 +156,11 @@ export function CreateSaleSheet({
   const [quantityInput, setQuantityInput] = useState("1");
   const [clientPhoneNumber, setClientPhoneNumber] = useState("");
   const [clientName, setClientName] = useState("");
-  const [isUpdatingDeferredClientName, setIsUpdatingDeferredClientName] =
-    useState(false);
+  const [clientLookupStatus, setClientLookupStatus] =
+    useState<ClientLookupStatus>("idle");
+  const [clientLookupPhone, setClientLookupPhone] = useState("");
+  const [clientLookupError, setClientLookupError] = useState("");
+  const [clientLookupRetry, setClientLookupRetry] = useState(0);
   const [desiredSalePercentage, setDesiredSalePercentage] = useState("0");
   const [comments, setComments] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<SalePaymentChoice>("cash");
@@ -184,6 +189,52 @@ export function CreateSaleSheet({
     },
     [router, t],
   );
+
+  useEffect(() => {
+    if (!open || step !== "build") return;
+
+    const phoneNumber = clientPhoneNumber.trim();
+    if (!phoneNumber) return;
+
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      setClientLookupStatus("loading");
+      setClientLookupPhone(phoneNumber);
+      setClientLookupError("");
+      if (!token) {
+        setClientLookupError(t("sessionExpired"));
+        setClientLookupStatus("error");
+        return;
+      }
+      void getClientByPhoneNumberFromApi(token, phoneNumber)
+        .then((client) => {
+          if (!active) return;
+          const name = client?.name?.trim() ?? "";
+          setClientName(name);
+          setClientLookupStatus(name ? "found" : "missing");
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          setClientLookupError(
+            requestErrorMessage(error, t("clientLookup.lookupError")),
+          );
+          setClientLookupStatus("error");
+        });
+    }, 400);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+    };
+  }, [
+    clientLookupRetry,
+    clientPhoneNumber,
+    open,
+    requestErrorMessage,
+    step,
+    t,
+    token,
+  ]);
 
   useEffect(() => {
     if (!open || !isAdmin || !token) return;
@@ -458,6 +509,22 @@ export function CreateSaleSheet({
       setValidationError(t("validation.clientPhoneRequired"));
       return;
     }
+    const phoneNumber = clientPhoneNumber.trim();
+    if (
+      clientLookupPhone !== phoneNumber ||
+      clientLookupStatus === "idle" ||
+      clientLookupStatus === "loading"
+    ) {
+      setValidationError(t("validation.clientLookupPending"));
+      return;
+    }
+    if (clientLookupStatus === "error") {
+      return;
+    }
+    if (clientLookupStatus === "missing" && !clientName.trim()) {
+      setValidationError(t("validation.clientNameRequired"));
+      return;
+    }
     if (lineItems.length === 0) {
       setValidationError(t("validation.itemsRequired"));
       return;
@@ -465,6 +532,16 @@ export function CreateSaleSheet({
     if (productsLoadState !== "ready") {
       setOperationError(productsLoadError || t("productsLoadError"));
       return;
+    }
+    if (!isDeferredMode) {
+      if (branchSafesState !== "ready") {
+        setOperationError(branchSafesError || t("safesLoadError"));
+        return;
+      }
+      if (!selectedSafe) {
+        setValidationError(t("validation.safeRequired"));
+        return;
+      }
     }
     if (
       lineItems.some(
@@ -496,6 +573,12 @@ export function CreateSaleSheet({
         employeeId: salesmanId,
         client_phone_number: clientPhoneNumber.trim(),
         branchId: saleBranchId,
+        ...(isDeferredMode && clientName.trim()
+          ? { client_name: clientName.trim() }
+          : {}),
+        ...(isDeferredMode && comments.trim()
+          ? { comments: comments.trim() }
+          : {}),
         lineItems: lineItems.map((item) => ({
           productId: item.productId,
           productQuantity: String(Number(item.productQuantity)),
@@ -509,15 +592,9 @@ export function CreateSaleSheet({
       }
       setProcessedSale(result);
       const responseClientName = result.clientData.name?.trim() ?? "";
-      setClientName(responseClientName);
+      setClientName(responseClientName || clientName.trim());
       setClientPhoneNumber(result.clientData.phoneNumber);
-      setStep(
-        isDeferredMode
-          ? responseClientName
-            ? "success"
-            : "client"
-          : "receipt",
-      );
+      setStep("receipt");
     } catch (error) {
       showRequestError(error);
     } finally {
@@ -526,41 +603,32 @@ export function CreateSaleSheet({
     }
   }
 
-  async function handleCompleteDeferredClient(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleDiscardConfirmed() {
+    if (step !== "receipt" || !processedSale) {
+      handleClose(false, true);
+      return;
+    }
     if (requestInFlight.current) return;
-
-    const name = clientName.trim();
-    const phoneNumber = processedSale?.clientData.phoneNumber.trim();
-    if (!processedSale || !phoneNumber) {
-      setValidationError(t("validation.clientPhoneRequired"));
-      return;
-    }
-    if (!name) {
-      setValidationError(t("validation.clientNameRequired"));
-      return;
-    }
     if (!token) {
+      setShowDiscardConfirmation(false);
       setOperationError(t("sessionExpired"));
       return;
     }
 
+    setShowDiscardConfirmation(false);
     requestInFlight.current = true;
-    setIsUpdatingDeferredClientName(true);
-    setValidationError("");
+    setIsCanceling(true);
     setOperationError("");
     try {
-      await createClientOnApi(token, {
-        name,
-        phone_number: phoneNumber,
-      });
-      setClientName(name);
-      setStep("success");
+      await cancelReceipt(token, processedSale.receiptId);
+      onSaleComplete(processedSale.receiptNumber, "canceled");
+      resetWorkflow();
+      onOpenChange(false);
     } catch (error) {
       showRequestError(error);
     } finally {
       requestInFlight.current = false;
-      setIsUpdatingDeferredClientName(false);
+      setIsCanceling(false);
     }
   }
 
@@ -578,13 +646,15 @@ export function CreateSaleSheet({
       setValidationError(t("validation.employeeUnavailable"));
       return;
     }
-    if (branchSafesState !== "ready") {
-      setOperationError(branchSafesError || t("safesLoadError"));
-      return;
-    }
-    if (!selectedSafe) {
-      setValidationError(t("validation.safeRequired"));
-      return;
+    if (!isDeferredMode) {
+      if (branchSafesState !== "ready") {
+        setOperationError(branchSafesError || t("safesLoadError"));
+        return;
+      }
+      if (!selectedSafe) {
+        setValidationError(t("validation.safeRequired"));
+        return;
+      }
     }
     if (!clientPhoneNumber.trim()) {
       setValidationError(t("validation.clientPhoneRequired"));
@@ -616,17 +686,28 @@ export function CreateSaleSheet({
     setValidationError("");
     setOperationError("");
     try {
-      await confirmSale(token, {
-        receiptId: processedSale.receiptId,
-        safeId: selectedSafe._id,
-        paymentMethod,
-        desiredSalePercentage: desiredSalePercentage.trim(),
-        clientData: {
-          name: clientName.trim(),
-          phoneNumber: clientPhoneNumber.trim(),
-        },
-        ...(comments.trim() ? { comments: comments.trim() } : {}),
-      });
+      if (isDeferredMode) {
+        await confirmDeferredSale(token, {
+          receiptId: processedSale.receiptId,
+          desiredSalePercentage: desiredSalePercentage.trim(),
+        });
+      } else {
+        if (!selectedSafe) {
+          setValidationError(t("validation.safeRequired"));
+          return;
+        }
+        await confirmSale(token, {
+          receiptId: processedSale.receiptId,
+          safeId: selectedSafe._id,
+          paymentMethod,
+          desiredSalePercentage: desiredSalePercentage.trim(),
+          clientData: {
+            name: clientName.trim(),
+            phoneNumber: clientPhoneNumber.trim(),
+          },
+          ...(comments.trim() ? { comments: comments.trim() } : {}),
+        });
+      }
       setStep("success");
     } catch (error) {
       if (isConfirmSaleOutcomeUnknown(error)) {
@@ -646,8 +727,6 @@ export function CreateSaleSheet({
       void handleProcessSale(event);
     } else if (step === "receipt") {
       void handleConfirmSale(event);
-    } else if (step === "client") {
-      void handleCompleteDeferredClient(event);
     } else {
       event.preventDefault();
     }
@@ -663,7 +742,10 @@ export function CreateSaleSheet({
     setQuantityInput("1");
     setClientPhoneNumber("");
     setClientName("");
-    setIsUpdatingDeferredClientName(false);
+    setClientLookupStatus("idle");
+    setClientLookupPhone("");
+    setClientLookupError("");
+    setClientLookupRetry(0);
     setDesiredSalePercentage("0");
     setComments("");
     setPaymentMethod("cash");
@@ -682,17 +764,17 @@ export function CreateSaleSheet({
       Boolean(selectedProductId) ||
       quantityInput !== "1" ||
       Boolean(clientName.trim()) ||
+      Boolean(safeId) ||
       Boolean(comments.trim()) ||
       desiredSalePercentage !== "0" ||
       paymentMethod !== "cash" ||
       Boolean(salesmanId) ||
-      step === "receipt" ||
-      step === "client"
+      step === "receipt"
     );
   }
 
   function handleClose(nextOpen: boolean, discardConfirmed = false) {
-    if (requestInFlight.current || step === "client") return;
+    if (requestInFlight.current) return;
     if (step === "receipt" && confirmOutcomeUncertain) return;
     if (!nextOpen) {
       if (!discardConfirmed && step !== "success" && hasUnsavedSale()) {
@@ -742,10 +824,8 @@ export function CreateSaleSheet({
 
   const validationText = validationError;
   const isReceiptStep = step === "receipt";
-  const isClientStep = step === "client";
   const isResultStep = step === "success";
-  const currentStep =
-    isReceiptStep || isClientStep || isResultStep ? 2 : 1;
+  const currentStep = isReceiptStep || isResultStep ? 2 : 1;
   const resultTitle = saleCanceled
     ? t("result.cancelTitle")
     : isDeferredMode
@@ -762,18 +842,36 @@ export function CreateSaleSheet({
         percentage: processedSale.allowed_sale_perc,
       })
     : "";
+  const desiredPercentageValue = Number(desiredSalePercentage);
+  const hasValidDesiredPercentage =
+    desiredSalePercentage.trim() !== "" &&
+    Number.isFinite(desiredPercentageValue) &&
+    desiredPercentageValue >= 0 &&
+    (!processedSale ||
+      desiredPercentageValue <= processedSale.allowed_sale_perc);
+  const previewPercentage = Number.isFinite(desiredPercentageValue)
+    ? desiredPercentageValue
+    : 0;
+  const previewDiscountAmount =
+    (processedSale?.receiptPrice ?? 0) * (previewPercentage / 100);
+  const previewFinalAmount =
+    (processedSale?.receiptPrice ?? 0) - previewDiscountAmount;
+  const saleBranchName = saleBranches.find(
+    (branch) => branch._id === saleBranchId,
+  )?.name;
   const buildInlineValidationMessages = [
     t("validation.employeeUnavailable"),
     t("validation.salesmanRequired"),
     t("validation.salesmanUnavailable"),
     t("validation.clientPhoneRequired"),
+    t("validation.clientNameRequired"),
+    t("validation.clientLookupPending"),
+    t("validation.safeRequired"),
     t("validation.productRequired"),
     t("validation.duplicateProduct"),
     t("validation.quantityInvalid"),
   ];
   const confirmInlineValidationMessages = [
-    t("validation.clientPhoneRequired"),
-    t("validation.clientNameRequired"),
     t("validation.discountInvalid"),
     discountTooHighMessage,
   ];
@@ -801,8 +899,6 @@ export function CreateSaleSheet({
                 onClick={() => handleClose(false)}
                 disabled={
                   isProcessing ||
-                  isUpdatingDeferredClientName ||
-                  isClientStep ||
                   isConfirming ||
                   isCanceling ||
                   confirmOutcomeUncertain
@@ -818,9 +914,7 @@ export function CreateSaleSheet({
                     : t("title")
                   : step === "receipt"
                     ? t("receipt.title")
-                    : isClientStep
-                      ? t("deferred.clientCompletion.title")
-                      : resultTitle}
+                    : resultTitle}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
                 {step === "build"
@@ -829,9 +923,7 @@ export function CreateSaleSheet({
                     : t("description")
                   : step === "receipt"
                     ? t("receipt.description")
-                    : isClientStep
-                      ? t("deferred.clientCompletion.description")
-                      : resultMessage}
+                    : resultMessage}
               </Dialog.Description>
             </header>
 
@@ -845,9 +937,7 @@ export function CreateSaleSheet({
                 const label = isDeferredMode
                   ? index === 0
                     ? t("deferred.steps.process")
-                    : isClientStep
-                      ? t("deferred.steps.client")
-                      : t("deferred.steps.created")
+                    : t("deferred.steps.confirm")
                   : t(`steps.${stepName}`);
                 return (
                   <li
@@ -988,6 +1078,10 @@ export function CreateSaleSheet({
                       disabled={isProcessing}
                       onChange={(event) => {
                         setClientPhoneNumber(event.currentTarget.value);
+                        setClientName("");
+                        setClientLookupStatus("idle");
+                        setClientLookupPhone("");
+                        setClientLookupError("");
                         setValidationError("");
                         setOperationError("");
                       }}
@@ -999,8 +1093,213 @@ export function CreateSaleSheet({
                         {validationError}
                       </p>
                     )}
+                    {clientLookupStatus === "loading" && (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {t("clientLookup.checking")}
+                      </p>
+                    )}
+                    {clientLookupStatus === "found" && (
+                      <p
+                        role="status"
+                        className="rounded-md border border-success/30 bg-success/10 p-3 text-sm text-success"
+                      >
+                        {t("clientLookup.found", { name: clientName })}
+                      </p>
+                    )}
+                    {clientLookupStatus === "missing" && (
+                      <>
+                        <p
+                          role="status"
+                          className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm"
+                        >
+                          {t("clientLookup.missing")}
+                        </p>
+                        <label
+                          htmlFor="sale-client-name"
+                          className="text-sm font-medium"
+                        >
+                          {t("clientName")}
+                        </label>
+                        <Input
+                          id="sale-client-name"
+                          autoComplete="name"
+                          value={clientName}
+                          disabled={isProcessing}
+                          onChange={(event) => {
+                            setClientName(event.currentTarget.value);
+                            setValidationError("");
+                            setOperationError("");
+                          }}
+                          aria-required="true"
+                        />
+                        {validationError ===
+                          t("validation.clientNameRequired") && (
+                          <p role="alert" className="text-sm text-destructive">
+                            {validationError}
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {clientLookupStatus === "error" && (
+                      <div className="flex items-center justify-between gap-3">
+                        <p role="alert" className="text-sm text-destructive">
+                          {clientLookupError || t("clientLookup.lookupError")}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setClientLookupRetry((count) => count + 1)
+                          }
+                        >
+                          {t("clientLookup.retry")}
+                        </Button>
+                      </div>
+                    )}
+                    {validationError ===
+                      t("validation.clientLookupPending") && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {validationError}
+                      </p>
+                    )}
                   </div>
+                  {isDeferredMode && (
+                    <div className="space-y-2 sm:col-span-2">
+                      <label
+                        htmlFor="sale-comments"
+                        className="text-sm font-medium"
+                      >
+                        {t("comments")}
+                      </label>
+                      <textarea
+                        id="sale-comments"
+                        value={comments}
+                        disabled={isProcessing}
+                        onChange={(event) =>
+                          setComments(event.currentTarget.value)
+                        }
+                        rows={3}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                      />
+                    </div>
+                  )}
                 </div>
+
+                {!isDeferredMode && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <label
+                        htmlFor="sale-safe-id"
+                        className="text-sm font-medium"
+                      >
+                        {t("safe")}
+                      </label>
+                      <select
+                        id="sale-safe-id"
+                        value={safeId}
+                        required
+                        disabled={
+                          branchSafesState !== "ready" ||
+                          branchSafes.length === 0 ||
+                          isProcessing
+                        }
+                        onChange={(event) => {
+                          setSafeId(event.currentTarget.value);
+                          setValidationError("");
+                          setOperationError("");
+                        }}
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                      >
+                        <option value="">{t("selectSafe")}</option>
+                        {branchSafes.map((safe) => (
+                          <option key={safe._id} value={safe._id}>
+                            {safe.name}
+                          </option>
+                        ))}
+                      </select>
+                      {branchSafesState === "loading" && (
+                        <p role="status" className="text-sm text-muted-foreground">
+                          {t("safesLoading")}
+                        </p>
+                      )}
+                      {branchSafesState === "error" && (
+                        <div className="flex items-center justify-between gap-3">
+                          <p role="alert" className="text-sm text-destructive">
+                            {branchSafesError || t("safesLoadError")}
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setBranchSafesRetry((count) => count + 1)
+                            }
+                          >
+                            {t("retrySafes")}
+                          </Button>
+                        </div>
+                      )}
+                      {branchSafesState === "ready" &&
+                        branchSafes.length === 0 && (
+                          <p role="alert" className="text-sm text-destructive">
+                            {t("safesEmpty")}
+                          </p>
+                        )}
+                      {validationError === t("validation.safeRequired") && (
+                        <p role="alert" className="text-sm text-destructive">
+                          {validationError}
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <label
+                        htmlFor="sale-payment-method"
+                        className="text-sm font-medium"
+                      >
+                        {t("paymentMethod")}
+                      </label>
+                      <select
+                        id="sale-payment-method"
+                        value={paymentMethod}
+                        disabled={isProcessing}
+                        onChange={(event) => {
+                          setPaymentMethod(
+                            event.currentTarget.value === "wallet"
+                              ? "wallet"
+                              : "cash",
+                          );
+                          setValidationError("");
+                        }}
+                        aria-required="true"
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                      >
+                        <option value="cash">
+                          {cashier("paymentMethods.cash")}
+                        </option>
+                        <option value="wallet">
+                          {cashier("paymentMethods.wallet")}
+                        </option>
+                      </select>
+                    </div>
+                    <div className="space-y-2 sm:col-span-2">
+                      <label
+                        htmlFor="sale-comments"
+                        className="text-sm font-medium"
+                      >
+                        {t("comments")}
+                      </label>
+                      <textarea
+                        id="sale-comments"
+                        value={comments}
+                        disabled={isProcessing}
+                        onChange={(event) => setComments(event.currentTarget.value)}
+                        rows={3}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <section className="space-y-3">
                   <h2 className="text-sm font-semibold">
@@ -1306,345 +1605,66 @@ export function CreateSaleSheet({
                   </p>
                 )}
                 {processedSale && (
-                  <>
-                    <dl className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-muted/20 p-4 sm:grid-cols-3">
+                  <ReceiptPresentation
+                    receipt={{
+                      referenceNumber: processedSale.receiptNumber,
+                      status: "pending",
+                      salesmanName,
+                      clientName:
+                        clientName || processedSale.clientData.name || "",
+                      clientPhoneNumber:
+                        clientPhoneNumber || processedSale.clientData.phoneNumber,
+                      branchName: saleBranchName,
+                      safeName: isDeferredMode ? undefined : selectedSafe?.name,
+                      paymentMethod: isDeferredMode
+                        ? t("deferred.paymentMethod")
+                        : paymentMethod,
+                      comments: comments.trim() || undefined,
+                      items: processedSale.items.map((item) => ({
+                        productName: item.productName,
+                        productNumber: item.productNumber,
+                        serialNumber: item.productSerialNumber,
+                        quantity: item.productQuantity,
+                        unitPrice: item.productPrice,
+                        lineTotal: item.total,
+                      })),
+                      subtotal: processedSale.receiptPrice,
+                      discount: previewDiscountAmount,
+                      salePercentage: previewPercentage,
+                      allowedSalePercentage: processedSale.allowed_sale_perc,
+                      totalAmount: previewFinalAmount,
+                    }}
+                    locale={locale}
+                    salePercentageControl={
                       <div className="space-y-1">
-                        <dt className="text-xs font-medium text-muted-foreground">
-                          {t("salesman")}
-                        </dt>
-                        <dd className="break-words text-sm">{salesmanName}</dd>
+                        <Input
+                          id="sale-desired-percentage"
+                          type="number"
+                          min="0"
+                          max={processedSale.allowed_sale_perc}
+                          step="any"
+                          inputMode="decimal"
+                          aria-label={t("desiredDiscount")}
+                          value={desiredSalePercentage}
+                          disabled={isConfirming || confirmOutcomeUncertain}
+                          onChange={(event) => {
+                            setDesiredSalePercentage(
+                              event.currentTarget.value,
+                            );
+                            setValidationError("");
+                          }}
+                        />
+                        {(validationError ===
+                          t("validation.discountInvalid") ||
+                          validationError === discountTooHighMessage) && (
+                          <p role="alert" className="text-xs text-destructive">
+                            {validationError}
+                          </p>
+                        )}
                       </div>
-                      <div className="space-y-1">
-                        <dt className="text-xs font-medium text-muted-foreground">
-                          {t("clientName")}
-                        </dt>
-                        <dd className="break-words text-sm">
-                          {clientName ||
-                            processedSale.clientData.name ||
-                            t("notAvailable")}
-                        </dd>
-                      </div>
-                      <div className="space-y-1">
-                        <dt className="text-xs font-medium text-muted-foreground">
-                          {t("clientPhone")}
-                        </dt>
-                        <dd dir="ltr" className="break-words text-sm">
-                          {clientPhoneNumber ||
-                            processedSale.clientData.phoneNumber}
-                        </dd>
-                      </div>
-                    </dl>
-                    <p className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm">
-                      {t("allowedDiscount", {
-                        percentage: processedSale.allowed_sale_perc,
-                      })}
-                    </p>
-                    <div className="min-w-0 overflow-x-auto">
-                      <ReceiptPresentation
-                        receipt={{
-                          referenceNumber: processedSale.receiptNumber,
-                          totalLabel: t("receipt.receiptPrice"),
-                          items: processedSale.items.map((item) => ({
-                            productName: item.productName,
-                            productNumber: item.productNumber,
-                            serialNumber: item.productSerialNumber,
-                            quantity: item.productQuantity,
-                            unitPrice: item.productPrice,
-                            lineTotal: item.total,
-                          })),
-                          totalAmount: processedSale.receiptPrice,
-                        }}
-                        locale={locale}
-                        paymentMethodControl={
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
-                              <label
-                                htmlFor="sale-client-name"
-                                className="text-sm font-medium"
-                              >
-                                {t("clientName")}
-                              </label>
-                              <Input
-                                id="sale-client-name"
-                                value={clientName}
-                                disabled={
-                                  isConfirming ||
-                                  isCanceling ||
-                                  confirmOutcomeUncertain
-                                }
-                                onChange={(event) => {
-                                  setClientName(event.currentTarget.value);
-                                  setValidationError("");
-                                  setOperationError("");
-                                }}
-                                aria-required="true"
-                              />
-                              {validationError ===
-                                t("validation.clientNameRequired") && (
-                                <p
-                                  role="alert"
-                                  className="text-sm text-destructive"
-                                >
-                                  {validationError}
-                                </p>
-                              )}
-                            </div>
-                            <div className="space-y-2">
-                              <label
-                                htmlFor="sale-client-phone-confirm"
-                                className="text-sm font-medium"
-                              >
-                                {t("clientPhone")}
-                              </label>
-                              <Input
-                                id="sale-client-phone-confirm"
-                                type="tel"
-                                inputMode="tel"
-                                value={clientPhoneNumber}
-                                disabled={
-                                  isConfirming || confirmOutcomeUncertain
-                                }
-                                onChange={(event) => {
-                                  setClientPhoneNumber(
-                                    event.currentTarget.value,
-                                  );
-                                  setValidationError("");
-                                  setOperationError("");
-                                }}
-                                aria-required="true"
-                              />
-                              {validationError ===
-                                t("validation.clientPhoneRequired") && (
-                                <p
-                                  role="alert"
-                                  className="text-sm text-destructive"
-                                >
-                                  {validationError}
-                                </p>
-                              )}
-                            </div>
-                            <div className="space-y-2">
-                              <label
-                                htmlFor="sale-desired-percentage"
-                                className="text-sm font-medium"
-                              >
-                                {t("desiredDiscount")}
-                              </label>
-                              <Input
-                                id="sale-desired-percentage"
-                                type="number"
-                                min="0"
-                                step="any"
-                                inputMode="decimal"
-                                value={desiredSalePercentage}
-                                disabled={
-                                  isConfirming || confirmOutcomeUncertain
-                                }
-                                onChange={(event) => {
-                                  setDesiredSalePercentage(
-                                    event.currentTarget.value,
-                                  );
-                                  setValidationError("");
-                                }}
-                              />
-                              {(validationError ===
-                                t("validation.discountInvalid") ||
-                                validationError === discountTooHighMessage) && (
-                                <p
-                                  role="alert"
-                                  className="text-sm text-destructive"
-                                >
-                                  {validationError}
-                                </p>
-                              )}
-                            </div>
-                              <div className="space-y-2 sm:col-span-2">
-                                <label
-                                  htmlFor="sale-safe-id"
-                                  className="text-sm font-medium"
-                                >
-                                  {t("safe")}
-                                </label>
-                                <select
-                                  id="sale-safe-id"
-                                  value={safeId}
-                                  required
-                                  disabled={
-                                    branchSafesState !== "ready" ||
-                                    branchSafes.length === 0 ||
-                                    isConfirming ||
-                                    confirmOutcomeUncertain
-                                  }
-                                  onChange={(event) => {
-                                    setSafeId(event.currentTarget.value);
-                                    setValidationError("");
-                                    setOperationError("");
-                                  }}
-                                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-                                >
-                                  <option value="">{t("selectSafe")}</option>
-                                  {branchSafes.map((safe) => (
-                                    <option key={safe._id} value={safe._id}>
-                                      {safe.name}
-                                    </option>
-                                  ))}
-                                </select>
-                                {branchSafesState === "loading" && (
-                                  <p role="status" className="text-sm text-muted-foreground">
-                                    {t("safesLoading")}
-                                  </p>
-                                )}
-                                {branchSafesState === "error" && (
-                                  <div className="flex items-center justify-between gap-3">
-                                    <p role="alert" className="text-sm text-destructive">
-                                      {branchSafesError || t("safesLoadError")}
-                                    </p>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() =>
-                                        setBranchSafesRetry((count) => count + 1)
-                                      }
-                                    >
-                                      {t("retrySafes")}
-                                    </Button>
-                                  </div>
-                                )}
-                                {branchSafesState === "ready" &&
-                                  branchSafes.length === 0 && (
-                                    <p role="alert" className="text-sm text-destructive">
-                                      {t("safesEmpty")}
-                                    </p>
-                                  )}
-                                {validationError ===
-                                  t("validation.safeRequired") && (
-                                  <p role="alert" className="text-sm text-destructive">
-                                    {validationError}
-                                  </p>
-                                )}
-                              </div>
-                            <div className="space-y-2">
-                              <label
-                                htmlFor="sale-payment-method"
-                                className="text-sm font-medium"
-                              >
-                                {t("paymentMethod")}
-                              </label>
-                              <select
-                                id="sale-payment-method"
-                                value={paymentMethod}
-                                disabled={
-                                  isConfirming || confirmOutcomeUncertain
-                                }
-                                onChange={(event) => {
-                                  const value = event.currentTarget.value;
-                                  setPaymentMethod(
-                                    value === "wallet" ? "wallet" : "cash",
-                                  );
-                                  setValidationError("");
-                                }}
-                                aria-required="true"
-                                className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-                              >
-                                <option value="cash">
-                                  {cashier("paymentMethods.cash")}
-                                </option>
-                                <option value="wallet">
-                                  {cashier("paymentMethods.wallet")}
-                                </option>
-                              </select>
-                            </div>
-                            <div className="space-y-2 sm:col-span-2">
-                              <label
-                                htmlFor="sale-comments"
-                                className="text-sm font-medium"
-                              >
-                                {t("comments")}
-                              </label>
-                              <textarea
-                                id="sale-comments"
-                                value={comments}
-                                disabled={
-                                  isConfirming || confirmOutcomeUncertain
-                                }
-                                onChange={(event) =>
-                                  setComments(event.currentTarget.value)
-                                }
-                                rows={3}
-                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-                              />
-                            </div>
-                          </div>
-                        }
-                      />
-                    </div>
-                  </>
+                    }
+                  />
                 )}
-              </div>
-            ) : isClientStep ? (
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
-                {operationError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {operationError}
-                  </p>
-                )}
-                <p className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm">
-                  {t("deferred.clientCompletion.instruction")}
-                </p>
-                {processedSale && (
-                  <p dir="ltr" className="font-mono text-sm text-muted-foreground">
-                    {processedSale.receiptNumber}
-                  </p>
-                )}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="sale-client-name-completion"
-                      className="text-sm font-medium"
-                    >
-                      {t("clientName")}
-                    </label>
-                    <Input
-                      id="sale-client-name-completion"
-                      autoComplete="name"
-                      value={clientName}
-                      disabled={isUpdatingDeferredClientName}
-                      onChange={(event) => {
-                        setClientName(event.currentTarget.value);
-                        setValidationError("");
-                        setOperationError("");
-                      }}
-                      aria-required="true"
-                    />
-                    {validationError ===
-                      t("validation.clientNameRequired") && (
-                      <p role="alert" className="text-sm text-destructive">
-                        {validationError}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="sale-client-phone-completion"
-                      className="text-sm font-medium"
-                    >
-                      {t("clientPhone")}
-                    </label>
-                    <Input
-                      id="sale-client-phone-completion"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      value={processedSale?.clientData.phoneNumber ?? ""}
-                      readOnly
-                      aria-required="true"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t("deferred.clientCompletion.phoneHelp")}
-                    </p>
-                  </div>
-                </div>
               </div>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto p-8 text-center sm:p-12">
@@ -1671,19 +1691,35 @@ export function CreateSaleSheet({
               <footer className="flex shrink-0 flex-col-reverse gap-3 border-t border-border bg-popover p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 {isReceiptStep ? (
                   <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setStep("build");
-                        setValidationError("");
-                        setOperationError("");
-                      }}
-                      disabled={isConfirming || confirmOutcomeUncertain}
-                    >
-                      {t("actions.backToEdit")}
-                    </Button>
-                    <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                    {!isDeferredMode && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setStep("build");
+                          setValidationError("");
+                          setOperationError("");
+                        }}
+                        disabled={isConfirming || confirmOutcomeUncertain}
+                      >
+                        {t("actions.backToEdit")}
+                      </Button>
+                    )}
+                    <div className="flex flex-col-reverse gap-2 sm:ms-auto sm:flex-row">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => window.print()}
+                        disabled={
+                          isConfirming ||
+                          isCanceling ||
+                          confirmOutcomeUncertain ||
+                          !hasValidDesiredPercentage
+                        }
+                      >
+                        <Printer aria-hidden="true" />
+                        {cashier("receipts.print")}
+                      </Button>
                       <Button
                         type="button"
                         variant="destructive"
@@ -1715,33 +1751,13 @@ export function CreateSaleSheet({
                             {t("states.confirming")}
                           </>
                         ) : (
-                          t("actions.confirmPayment")
+                          isDeferredMode
+                            ? t("deferred.actions.confirm")
+                            : t("actions.confirmPayment")
                         )}
                       </Button>
                     </div>
                   </>
-                ) : isClientStep ? (
-                  <div className="flex justify-end">
-                    <Button
-                      type="submit"
-                      disabled={
-                        isUpdatingDeferredClientName || !clientName.trim()
-                      }
-                      aria-busy={isUpdatingDeferredClientName}
-                    >
-                      {isUpdatingDeferredClientName ? (
-                        <>
-                          <LoaderCircle
-                            aria-hidden="true"
-                            className="size-4 animate-spin"
-                          />
-                          {t("deferred.clientCompletion.saving")}
-                        </>
-                      ) : (
-                        t("deferred.clientCompletion.save")
-                      )}
-                    </Button>
-                  </div>
                 ) : (
                   <>
                     <Button
@@ -1808,7 +1824,11 @@ export function CreateSaleSheet({
                     id="sale-discard-description"
                     className="text-sm text-muted-foreground"
                   >
-                    {t("discard.description")}
+                    {t(
+                      step === "receipt"
+                        ? "discard.pendingDescription"
+                        : "discard.description",
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
@@ -1822,16 +1842,21 @@ export function CreateSaleSheet({
                   <Button
                     type="button"
                     variant="destructive"
-                    onClick={() => handleClose(false, true)}
+                    onClick={() => void handleDiscardConfirmed()}
+                    disabled={isCanceling}
                   >
-                    {t("discard.discard")}
+                    {isCanceling
+                      ? t("states.canceling")
+                      : step === "receipt"
+                        ? t("discard.cancelReceipt")
+                        : t("discard.discard")}
                   </Button>
                 </div>
               </section>
             </div>
           )}
         </Dialog.Popup>
-        {isResultStep && processedSale && (
+        {(isReceiptStep || isResultStep) && processedSale && (
           <ReceiptPrintDocument
             locale={locale}
             receipt={{
@@ -1841,11 +1866,16 @@ export function CreateSaleSheet({
               clientPhoneNumber:
                 clientPhoneNumber.trim() ||
                 processedSale.clientData.phoneNumber,
+              safeName: isDeferredMode ? undefined : selectedSafe?.name,
               paymentMethod: isDeferredMode
                 ? t("deferred.paymentMethod")
                 : paymentMethod || undefined,
               comments: comments.trim() || undefined,
               subtotal: processedSale.receiptPrice,
+              discount: previewDiscountAmount,
+              salePercentage: previewPercentage,
+              allowedSalePercentage: processedSale.allowed_sale_perc,
+              totalAmount: previewFinalAmount,
               items: processedSale.items.map((item) => ({
                 productName: item.productName,
                 productNumber: item.productNumber,

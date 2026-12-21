@@ -67,6 +67,7 @@ export type DeferredPaymentHistoryRecord = {
   _id: string;
   paidAmount: number;
   createdAt: string;
+  safeId?: string;
   receiptId: DeferredSaleReceiptReference | string | null;
   clientDeferredAccountId?: DeferredSaleAccountReference | string | null;
 };

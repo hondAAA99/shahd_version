@@ -114,7 +114,7 @@ export function getRoleHomePath(role: AuthRole): string {
     case "maintenance-worker":
       return "/employee-dashboard";
     default:
-      return "/dashboard";
+      return "/reports";
   }
 }
 

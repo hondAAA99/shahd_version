@@ -133,10 +133,6 @@
         "label": "Employee management",
         "description": "Review employee sessions and related records."
       },
-      "salesDashboard": {
-        "label": "Sales dashboard",
-        "description": "This is a placeholder, not a completed analytics dashboard."
-      },
       "salesManagement": {
         "label": "Sales management",
         "description": "Review sales records, branch performance, and receipt details."
@@ -169,11 +165,12 @@
   },
   "reports": {
     "title": "Reports",
-    "description": "Review historical records across inventory, suppliers, branches, employees, and wallets.",
+    "description": "Review sales analytics and historical records across your business.",
     "groupsLabel": "Report categories",
     "itemsLabel": "Reports in this category",
     "retry": "Retry",
     "groups": {
+      "sales": "Sales",
       "inventory": "Inventory",
       "suppliers": "Suppliers",
       "branches": "Branch management",
@@ -181,6 +178,7 @@
       "wallets": "Wallet management"
     },
     "items": {
+      "salesDashboard": "Sales dashboard",
       "stockHistory": "Stock history",
       "stockTransfers": "Stock transfers",
       "inventorySpareTransfers": "Spare transfer history",
@@ -982,6 +980,7 @@
           "description": "Apply a payment to receipt {receipt}.",
           "remaining": "Remaining amount: {amount}",
           "amount": "Payment amount",
+          "safeRequired": "Select the branch safe receiving this payment.",
           "confirm": "Confirm payment",
           "processing": "Processing…",
           "cancel": "Cancel"
@@ -1425,6 +1424,9 @@
       "title": "Create Deferred Sale",
       "description": "Create an unpaid sale for the selected branch.",
       "create": "Create deferred sale",
+      "actions": {
+        "confirm": "Confirm deferred sale"
+      },
       "branchForSale": "Branch",
       "selectBranch": "Select a branch",
       "branchesLoading": "Loading branches…",
@@ -1433,16 +1435,7 @@
       "paymentMethod": "Deferred",
       "steps": {
         "process": "Prepare sale",
-        "created": "Save deferred sale",
-        "client": "Complete client data"
-      },
-      "clientCompletion": {
-        "title": "Complete client data",
-        "description": "The sale is created. Complete the missing client name to finish.",
-        "instruction": "The sale response did not include a client name. Add one to update the existing client record.",
-        "phoneHelp": "This phone number is linked to the deferred sale and cannot be changed here.",
-        "save": "Save client name",
-        "saving": "Saving client name…"
+        "confirm": "Confirm sale"
       },
       "result": {
         "successTitle": "Deferred Sale Created",
@@ -1480,6 +1473,13 @@
     "safesEmpty": "No safes are configured for this branch.",
     "retrySafes": "Retry",
     "selectPaymentMethod": "Select payment method",
+    "clientLookup": {
+      "checking": "Checking this phone number…",
+      "found": "Client found: {name}",
+      "missing": "No saved client name was found for this number. Enter the client's name to continue.",
+      "lookupError": "The client phone number could not be checked.",
+      "retry": "Retry check"
+    },
     "notAvailable": "Not available",
     "operationError": "The sale request could not be completed. Try again.",
     "sessionExpired": "Your session has expired or is not authorized. Sign in again.",
@@ -1504,8 +1504,10 @@
     "discard": {
       "title": "Discard this sale?",
       "description": "Your entered sale information will be lost if you close now.",
+      "pendingDescription": "A pending receipt has already been created. Closing now will cancel it.",
       "keepEditing": "Keep editing",
-      "discard": "Discard sale"
+      "discard": "Discard sale",
+      "cancelReceipt": "Cancel pending receipt"
     },
     "result": {
       "successTitle": "Payment Confirmed Successfully",
@@ -1519,7 +1521,7 @@
     },
     "receipt": {
       "title": "Receipt preview",
-      "description": "Review the backend-priced receipt and confirm the sale.",
+      "description": "Review the priced receipt, choose a discount within the allowed limit, and confirm the sale.",
       "receiptPrice": "Receipt price"
     },
     "validation": {
@@ -1528,6 +1530,7 @@
       "salesmanUnavailable": "The selected salesman is no longer available. Reload the list.",
       "clientPhoneRequired": "Enter the client's phone number.",
       "clientNameRequired": "Enter the client's name.",
+      "clientLookupPending": "Wait for the client phone check to finish before continuing.",
       "branchRequired": "Select a branch for this sale.",
       "productRequired": "Select a product.",
       "itemsRequired": "Add at least one product.",
@@ -1553,7 +1556,6 @@
     "description": "Review and manage receipts across branches.",
     "sections": {
       "label": "Sales management sections",
-      "dashboard": "Sales dashboard",
       "records": "Sales records",
       "deferred": "Deferred sales"
     },
@@ -1618,6 +1620,7 @@
         "title": "Record deferred payment",
         "description": "Receipt {reference} has {amount} remaining.",
         "amount": "Payment amount",
+        "safeRequired": "Select the branch safe receiving this payment.",
         "invalidAmount": "Enter a valid amount with no more than two decimal places.",
         "exceedsRemaining": "The payment cannot exceed the remaining amount.",
         "success": "The deferred payment was recorded.",
@@ -1683,10 +1686,10 @@
       "unknownProduct": "Unknown product",
       "selectProduct": "Refund {name}",
       "alreadyRefunded": "Already refunded",
-      "pendingDeferredFullOnly": "This deferred receipt has not been completed. Refund the full receipt to cancel it.",
+      "pendingDeferredFullOnly": "This deferred sale is not fully paid. Refund the full receipt to cancel it; only payments already received will be returned.",
       "insufficientSafeBalance": "The selected safe does not have enough money for this refund.",
       "safe": "Branch safe",
-      "selectSafe": "Select the safe receiving this refund",
+      "selectSafe": "Select the safe to refund from",
       "safesLoading": "Loading branch safes…",
       "safesLoadError": "Branch safes could not be loaded.",
       "safesEmpty": "No safes are configured for this branch.",

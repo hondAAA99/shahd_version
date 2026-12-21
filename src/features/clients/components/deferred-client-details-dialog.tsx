@@ -15,14 +15,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/providers/auth-provider";
+import { listBranchSafesFromApi } from "@/features/branches/services/branches-api-service";
+import type { BranchSafe } from "@/features/branches/types/branch";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
-import { formatNumber } from "@/lib/format";
+import { formatCurrency, formatNumber } from "@/lib/format";
 import {
   getReceiptDetails,
   payDeferredSale,
 } from "@/features/sales/services/sales-api-service";
 import {
+  getReceiptRelationshipId,
   mapReceiptDetails,
   type ReceiptPrintData,
 } from "@/features/sales/services/receipt-adapter";
@@ -97,9 +100,20 @@ export function DeferredClientDetailsDialog({
     useState<DeferredReceiptPresentation | null>(null);
   const [paidAmount, setPaidAmount] = useState("");
   const [paymentError, setPaymentError] = useState("");
+  const [branchSafes, setBranchSafes] = useState<BranchSafe[]>([]);
+  const [safeId, setSafeId] = useState("");
+  const [safesLoadState, setSafesLoadState] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
+  const [safesLoadError, setSafesLoadError] = useState("");
+  const [safesRetry, setSafesRetry] = useState(0);
   const [feedback, setFeedback] = useState("");
   const [isPaying, setIsPaying] = useState(false);
   const requestInFlight = useRef(false);
+  const paymentBranchId = getReceiptRelationshipId(
+    payingSale?.receipt.branchId,
+  );
+  const payingSaleId = payingSale?.deferredSaleId;
 
   const handleUnauthorized = useCallback(
     (error: unknown) => {
@@ -112,6 +126,47 @@ export function DeferredClientDetailsDialog({
     },
     [router],
   );
+
+  useEffect(() => {
+    if (!payingSaleId) return;
+
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      setSafeId("");
+      setBranchSafes([]);
+      setSafesLoadError("");
+      if (!token || !paymentBranchId) {
+        setSafesLoadState("error");
+        setSafesLoadError(cashier("confirmDialog.safesLoadError"));
+        return;
+      }
+
+      setSafesLoadState("loading");
+      try {
+        const safes = await listBranchSafesFromApi(token, paymentBranchId);
+        if (!active) return;
+        setBranchSafes(safes);
+        setSafesLoadState("ready");
+      } catch (error) {
+        if (!active) return;
+        handleUnauthorized(error);
+        setSafesLoadError(cashier("confirmDialog.safesLoadError"));
+        setSafesLoadState("error");
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    cashier,
+    handleUnauthorized,
+    payingSaleId,
+    paymentBranchId,
+    safesRetry,
+    token,
+  ]);
 
   const loadReceipts = useCallback(
     async (
@@ -209,6 +264,10 @@ export function DeferredClientDetailsDialog({
   function openPayment(sale: DeferredReceiptPresentation) {
     setPayingSale(sale);
     setPaidAmount("");
+    setSafeId("");
+    setBranchSafes([]);
+    setSafesLoadState("loading");
+    setSafesLoadError("");
     setPaymentError("");
     setFeedback("");
   }
@@ -217,6 +276,7 @@ export function DeferredClientDetailsDialog({
     if (!nextOpen && !isPaying) {
       setPayingSale(null);
       setPaidAmount("");
+      setSafeId("");
       setPaymentError("");
     }
   }
@@ -245,6 +305,12 @@ export function DeferredClientDetailsDialog({
       );
       return;
     }
+    if (!safeId || safesLoadState !== "ready") {
+      setPaymentError(
+        t("deferred.receipts.payment.safeRequired"),
+      );
+      return;
+    }
 
     requestInFlight.current = true;
     setIsPaying(true);
@@ -254,6 +320,7 @@ export function DeferredClientDetailsDialog({
       const result = await payDeferredSale(token, {
         deferredSaleId: payingSale.deferredSaleId,
         paidAmount: amount,
+        safeId,
       });
       const amountApplied =
         result.message === "receipt paid"
@@ -612,6 +679,54 @@ export function DeferredClientDetailsDialog({
                       }}
                     />
                   </div>
+                  <div className="space-y-2">
+                    <label htmlFor="client-deferred-payment-safe" className="text-sm font-medium">
+                      {cashier("confirmDialog.safe")}
+                    </label>
+                    <select
+                      id="client-deferred-payment-safe"
+                      value={safeId}
+                      required
+                      disabled={safesLoadState !== "ready" || isPaying}
+                      onChange={(event) => {
+                        setSafeId(event.currentTarget.value);
+                        setPaymentError("");
+                      }}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                    >
+                      <option value="">{cashier("confirmDialog.selectSafe")}</option>
+                      {branchSafes.map((safe) => (
+                        <option key={safe._id} value={safe._id}>
+                          {safe.name} — {formatCurrency(safe.money_amount, locale)}
+                        </option>
+                      ))}
+                    </select>
+                    {safesLoadState === "loading" && (
+                      <p role="status" className="text-xs text-muted-foreground">
+                        {cashier("confirmDialog.safesLoading")}
+                      </p>
+                    )}
+                    {safesLoadState === "error" && (
+                      <div className="flex items-center justify-between gap-2">
+                        <p role="alert" className="text-xs text-destructive">
+                          {safesLoadError}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSafesRetry((count) => count + 1)}
+                        >
+                          {cashier("confirmDialog.retrySafes")}
+                        </Button>
+                      </div>
+                    )}
+                    {safesLoadState === "ready" && branchSafes.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {cashier("confirmDialog.safesEmpty")}
+                      </p>
+                    )}
+                  </div>
                 </>
               )}
               {paymentError && (
@@ -628,7 +743,15 @@ export function DeferredClientDetailsDialog({
                 >
                   {t("deferred.receipts.payment.cancel")}
                 </Button>
-                <Button type="submit" disabled={!payingSale || isPaying}>
+                <Button
+                  type="submit"
+                  disabled={
+                    !payingSale ||
+                    !safeId ||
+                    safesLoadState !== "ready" ||
+                    isPaying
+                  }
+                >
                   {isPaying ? (
                     <>
                       <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />

@@ -32,7 +32,6 @@ export function AppSidebar({
         (item) =>
           user &&
           item.id !== "dashboard" &&
-          item.id !== "salesDashboard" &&
           canAccessRoute(user.role, item.href) &&
           !(user.role === "admin" && item.href === "/branch-inventory"),
       ),
