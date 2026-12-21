@@ -3,6 +3,12 @@ import type {
   ReceiptSaleStatus,
 } from "../types/cashier-dashboard";
 
+export const receiptStatusFilterOptions = [
+  "pending",
+  "paid",
+  "canceled",
+] as const satisfies readonly ReceiptSaleStatus[];
+
 export function getReceiptPaymentTranslationKey(
   method: ReceiptPaymentMethod,
 ) {

@@ -135,6 +135,10 @@ export async function listDeferredSalesFromApi(
     clientPhoneNumber?: string;
     receiptId?: string;
     branchId?: string;
+    receiptNumber?: string;
+    status?: string;
+    dateFrom?: string;
+    dateTo?: string;
     page: number;
     limit: number;
   },
@@ -151,6 +155,12 @@ export async function listDeferredSalesFromApi(
         : {}),
       ...(params.receiptId ? { receiptId: params.receiptId } : {}),
       ...(params.branchId ? { branchId: params.branchId } : {}),
+      ...(params.receiptNumber?.trim()
+        ? { receiptNumber: params.receiptNumber.trim() }
+        : {}),
+      ...(params.status ? { status: params.status } : {}),
+      ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
+      ...(params.dateTo ? { dateTo: params.dateTo } : {}),
       page: params.page,
       limit: params.limit,
     },

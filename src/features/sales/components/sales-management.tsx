@@ -28,6 +28,7 @@ import type { Branch } from "@/features/branches/types/branch";
 import {
   getReceiptPaymentTranslationKey,
   getReceiptStatusTranslationKey,
+  receiptStatusFilterOptions,
 } from "@/features/dashboard/utils/receipt-labels";
 import type {
   ReceiptPaymentMethod,
@@ -82,8 +83,6 @@ const initialFilters: SalesManagementFilters = {
   page: 1,
   limit: 50,
 };
-
-const statuses = ["pending", "paid", "canceled"] as const;
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -155,10 +154,6 @@ export function SalesManagement({ locale }: SalesManagementProps) {
 
     async function loadBranches() {
       setBranchesError("");
-      if (isAdmin && activeSection !== "records") {
-        setBranches([]);
-        return;
-      }
       if (!token || !isAdmin) {
         setBranches(user?.branch ? [user.branch] : []);
         return;
@@ -180,7 +175,6 @@ export function SalesManagement({ locale }: SalesManagementProps) {
     };
   }, [
     authLoading,
-    activeSection,
     handleUnauthorized,
     isAdmin,
     retryCount,
@@ -496,6 +490,8 @@ export function SalesManagement({ locale }: SalesManagementProps) {
             createSaleOpen={createDeferredSaleOpen}
             onCreateSaleOpenChange={setCreateDeferredSaleOpen}
             showCreateSaleButton={false}
+            branches={branches}
+            branchesError={branchesError}
           />
         </section>
       )}
@@ -747,7 +743,7 @@ function SalesRecordsCard({
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
             >
               <option value="">{t("filters.allStatuses")}</option>
-              {statuses.map((status) => {
+              {receiptStatusFilterOptions.map((status) => {
                 const key = getReceiptStatusTranslationKey(status);
                 return (
                   <option key={status} value={status}>

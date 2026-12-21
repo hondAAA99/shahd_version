@@ -231,14 +231,17 @@ export function InventoryStockManagement() {
     }
   }
 
-  async function saveStatus(nextStatus: StockStatus): Promise<boolean> {
+  async function saveStockAssignment(values: {
+    status: StockStatus;
+    quantity: number;
+  }): Promise<boolean> {
     if (!token || !editing) return false;
     try {
       setIsSaving(true);
       await updateInventoryStockAssignment(
         token,
         editing._id,
-        nextStatus,
+        values,
       );
       setFeedback(t("sections.inventoryStocks.feedback.updated"));
       setEditing(null);
@@ -633,7 +636,7 @@ export function InventoryStockManagement() {
           }
         }}
         onAdd={saveAssignment}
-        onUpdate={saveStatus}
+        onUpdate={saveStockAssignment}
       />
       <Sheet open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <SheetContent
@@ -708,13 +711,15 @@ function InventoryStockEditorSheet({
     inventoryId: string;
     quantity: number;
   }) => Promise<boolean>;
-  onUpdate: (status: StockStatus) => Promise<boolean>;
+  onUpdate: (values: { status: StockStatus; quantity: number }) => Promise<boolean>;
 }) {
   const t = useTranslations("inventory");
   const locale = useLocale();
   const [inventoryId, setInventoryId] = useState(defaultInventoryId);
   const [stockId, setStockId] = useState("");
-  const [quantity, setQuantity] = useState("1");
+  const [quantity, setQuantity] = useState(
+    mode === "edit" ? String(assignment?.quantity ?? 0) : "1",
+  );
   const [status, setStatus] = useState<StockStatus>(
     assignment?.status ?? "in-stock",
   );
@@ -724,7 +729,19 @@ function InventoryStockEditorSheet({
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (mode === "edit") {
-      if (await onUpdate(status)) onOpenChange(false);
+      const parsedQuantity = Number(quantity);
+      if (
+        quantity.trim() === "" ||
+        !Number.isInteger(parsedQuantity) ||
+        parsedQuantity < 0
+      ) {
+        setHasError(true);
+        return;
+      }
+      setHasError(false);
+      if (await onUpdate({ status, quantity: parsedQuantity })) {
+        onOpenChange(false);
+      }
       return;
     }
     const parsedQuantity = Number(quantity);
@@ -919,23 +936,47 @@ function InventoryStockEditorSheet({
                 )}
               </>
             ) : (
-              <div className="space-y-2">
-                <label htmlFor="inventory-stock-status" className="text-sm font-medium">
-                  {t("filter.status")}
-                </label>
-                <select
-                  id="inventory-stock-status"
-                  value={status}
-                  onChange={(event) => setStatus(event.currentTarget.value as StockStatus)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  {stockStatusValues.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`status.${value}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <>
+                <div className="space-y-2">
+                  <label htmlFor="inventory-stock-quantity" className="text-sm font-medium">
+                    {t("sections.inventoryStocks.form.quantity")}
+                  </label>
+                  <Input
+                    id="inventory-stock-quantity"
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={quantity}
+                    onChange={(event) => {
+                      setQuantity(event.currentTarget.value);
+                      setHasError(false);
+                    }}
+                  />
+                  {hasError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {t("sections.inventoryStocks.form.validation")}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="inventory-stock-status" className="text-sm font-medium">
+                    {t("filter.status")}
+                  </label>
+                  <select
+                    id="inventory-stock-status"
+                    value={status}
+                    onChange={(event) => setStatus(event.currentTarget.value as StockStatus)}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    {stockStatusValues.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`status.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
             )}
           </div>
           <SheetFooter className="mt-auto flex-row justify-end border-t border-border p-6">

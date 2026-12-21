@@ -178,11 +178,11 @@ export async function addInventoryStock(
 export async function updateInventoryStockAssignment(
   token: string,
   assignmentId: string,
-  status: StockStatus,
+  request: { status: StockStatus; quantity: number },
 ): Promise<InventoryStockRecord> {
   return apiClient.patch<InventoryStockRecord>(
     `/inventory/stock/${assignmentId}`,
-    { status },
+    request,
     { token },
   );
 }

@@ -3,11 +3,10 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { MaintenanceOrdersManagement } from "./maintenance-orders-management";
-import { MaintenanceStatisticsPanel } from "./maintenance-statistics-panel";
 import { SparesManagement } from "./spares-management";
 import { MaintenanceCashierDashboard } from "./maintenance-cashier-dashboard";
 
-const sections = ["orders", "cashier", "statistics", "spares"] as const;
+const sections = ["orders", "cashier", "spares"] as const;
 type MaintenanceSection = (typeof sections)[number];
 
 export function MaintenanceManagement() {
@@ -74,8 +73,6 @@ export function MaintenanceManagement() {
           <MaintenanceOrdersManagement />
         ) : section === "cashier" ? (
           <MaintenanceCashierDashboard adminMode />
-        ) : section === "statistics" ? (
-          <MaintenanceStatisticsPanel />
         ) : (
           <SparesManagement />
         )}

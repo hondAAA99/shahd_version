@@ -10,16 +10,18 @@ import { BranchInventoryManagement } from "@/features/branches/components/branch
 import { EmployeesManagement } from "@/features/employees/components/employees-management";
 import { StockHistoryManagement } from "@/features/inventory/components/stock-history-management";
 import { MaintenanceSpareTransferHistory } from "@/features/maintenance/components/maintenance-spare-transfer-history";
+import { MaintenanceStatisticsPanel } from "@/features/maintenance/components/maintenance-statistics-panel";
 import { SupplierFinancialRecordsManagement } from "@/features/suppliers/components/supplier-financial-records-management";
 import { TransfersManagement } from "@/features/transfers/components/transfers-management";
 import { WalletsManagement } from "@/features/wallets/components/wallets-management";
 import { SalesStatisticsPanel } from "@/features/dashboard/components/sales-statistics-panel";
 
-type ReportGroup = "sales" | "inventory" | "suppliers" | "branches" | "employees" | "wallets";
-type ReportItem = "salesDashboard" | "stockHistory" | "stockTransfers" | "inventorySpareTransfers" | "supplierTransactions" | "supplyHistory" | "branchStockTransfers" | "sessionHistory" | "walletTransactions";
+type ReportGroup = "sales" | "maintenance" | "inventory" | "suppliers" | "branches" | "employees" | "wallets";
+type ReportItem = "salesDashboard" | "maintenanceStatistics" | "stockHistory" | "stockTransfers" | "inventorySpareTransfers" | "supplierTransactions" | "supplyHistory" | "branchStockTransfers" | "sessionHistory" | "walletTransactions";
 
 const itemsByGroup: Record<ReportGroup, readonly ReportItem[]> = {
   sales: ["salesDashboard"],
+  maintenance: ["maintenanceStatistics"],
   inventory: ["stockHistory", "stockTransfers", "inventorySpareTransfers"],
   suppliers: ["supplierTransactions"],
   branches: ["supplyHistory", "branchStockTransfers"],
@@ -31,7 +33,7 @@ export function ReportsManagement() {
   const t = useTranslations("reports");
   const { token, user } = useAuth();
   const allowedGroups = useMemo<ReportGroup[]>(() => {
-    if (user?.role === "admin") return ["sales", "inventory", "suppliers", "branches", "employees", "wallets"];
+    if (user?.role === "admin") return ["sales", "maintenance", "inventory", "suppliers", "branches", "employees", "wallets"];
     if (user?.role === "inventory-man") return ["inventory", "suppliers"];
     if (user?.role === "cashier") return ["branches"];
     return [];
@@ -79,6 +81,7 @@ export function ReportsManagement() {
           </nav>
           <div id={`reports-content-${selectedItem}`} role="tabpanel" aria-labelledby={`reports-item-${selectedItem}`} tabIndex={0}>
             {selectedItem === "salesDashboard" && <SalesStatisticsPanel />}
+            {selectedItem === "maintenanceStatistics" && <MaintenanceStatisticsPanel />}
             {selectedItem === "stockHistory" && <StockHistoryManagement />}
             {selectedItem === "stockTransfers" && <TransfersManagement showCreateButton={false} />}
             {selectedItem === "inventorySpareTransfers" && <MaintenanceSpareTransferHistory kind="inventory" />}

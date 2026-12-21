@@ -165,12 +165,13 @@
   },
   "reports": {
     "title": "التقارير",
-    "description": "راجع تحليلات المبيعات والسجلات التاريخية لنشاطك التجاري.",
+    "description": "راجع تحليلات المبيعات والصيانة والسجلات التاريخية لنشاطك التجاري.",
     "groupsLabel": "فئات التقارير",
     "itemsLabel": "تقارير هذه الفئة",
     "retry": "إعادة المحاولة",
     "groups": {
       "sales": "المبيعات",
+      "maintenance": "الصيانة",
       "inventory": "المخزون",
       "suppliers": "الموردون",
       "branches": "إدارة الفروع",
@@ -179,6 +180,7 @@
     },
     "items": {
       "salesDashboard": "لوحة المبيعات",
+      "maintenanceStatistics": "إحصائيات الصيانة",
       "stockHistory": "سجل المخزون",
       "stockTransfers": "تحويلات المخزون",
       "inventorySpareTransfers": "سجل تحويلات قطع الغيار",
@@ -196,7 +198,6 @@
       "label": "أقسام إدارة الصيانة",
       "orders": "أوامر الصيانة",
       "cashier": "لوحة الإصلاحات",
-      "statistics": "إحصائيات الصيانة",
       "spares": "قطع الغيار"
     },
     "actions": {
@@ -1575,6 +1576,7 @@
         "phone": "رقم الهاتف",
         "branch": "الفرع",
         "date": "التاريخ",
+        "status": "حالة الإيصال",
         "remaining": "المبلغ المتبقي",
         "actions": "الإجراءات",
         "unavailable": "غير متاح"
@@ -2512,7 +2514,7 @@
           "addTitle": "إضافة مخزون إلى المستودع",
           "editTitle": "تحديث مخزون المستودع",
           "addDescription": "اختر مستودعًا وعيّن إليه سجل مخزون موجودًا.",
-          "editDescription": "حدّث حالة تعيين المخزون هذا.",
+          "editDescription": "حدّث كمية وحالة تعيين المخزون هذا.",
           "loadingInventories": "جارٍ تحميل المستودعات…",
           "noInventoriesAvailable": "لا توجد مستودعات متاحة.",
           "selectInventoryRequired": "اختر مستودعًا.",

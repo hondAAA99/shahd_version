@@ -1,7 +1,15 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CreditCard, Eye, LoaderCircle, Plus, RotateCcw, Search } from "lucide-react";
+import {
+  CreditCard,
+  Eye,
+  LoaderCircle,
+  Plus,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   useCallback,
@@ -19,9 +27,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusBadge } from "@/components/ui/list-value-badge";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { listBranchSafesFromApi } from "@/features/branches/services/branches-api-service";
-import type { BranchSafe } from "@/features/branches/types/branch";
+import type { Branch, BranchSafe } from "@/features/branches/types/branch";
 import { listDeferredSalesFromApi } from "@/features/clients/services/clients-api-service";
 import type {
   DeferredSaleAccountReference,
@@ -29,6 +38,11 @@ import type {
   DeferredSaleRecord,
   DeferredSaleReceiptReference,
 } from "@/features/clients/types/client";
+import type { ReceiptSaleStatus } from "@/features/dashboard/types/cashier-dashboard";
+import {
+  getReceiptStatusTranslationKey,
+  receiptStatusFilterOptions,
+} from "@/features/dashboard/utils/receipt-labels";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { ApiClientError } from "@/lib/api-client";
@@ -50,6 +64,22 @@ import { SalesReceiptRefundSheet } from "./sales-receipt-refund-sheet";
 type LoadState = "loading" | "ready" | "error";
 
 const pageSize = 20;
+
+type DeferredSalesFilters = {
+  receiptNumber: string;
+  branchId: string;
+  status: string;
+  dateFrom: string;
+  dateTo: string;
+};
+
+const initialDeferredSalesFilters: DeferredSalesFilters = {
+  receiptNumber: "",
+  branchId: "",
+  status: "",
+  dateFrom: "",
+  dateTo: "",
+};
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -92,12 +122,16 @@ type DeferredSalesSectionProps = {
   createSaleOpen?: boolean;
   onCreateSaleOpenChange?: (open: boolean) => void;
   showCreateSaleButton?: boolean;
+  branches?: Branch[];
+  branchesError?: string;
 };
 
 export function DeferredSalesSection({
   createSaleOpen: controlledCreateSaleOpen,
   onCreateSaleOpenChange,
   showCreateSaleButton = true,
+  branches = [],
+  branchesError = "",
 }: DeferredSalesSectionProps = {}) {
   const t = useTranslations("salesManagement.deferredSales");
   const sales = useTranslations("salesManagement");
@@ -112,6 +146,9 @@ export function DeferredSalesSection({
   const setCreateSaleOpen = onCreateSaleOpenChange ?? setInternalCreateSaleOpen;
   const [clientPhoneSearch, setClientPhoneSearch] = useState("");
   const [debouncedClientPhoneSearch, setDebouncedClientPhoneSearch] =
+    useState("");
+  const [filters, setFilters] = useState(initialDeferredSalesFilters);
+  const [debouncedReceiptNumberSearch, setDebouncedReceiptNumberSearch] =
     useState("");
   const [meta, setMeta] = useState<{
     currentPage: number;
@@ -152,6 +189,12 @@ export function DeferredSalesSection({
     getReceipt(payingSale ? payingSale.receiptId : null)?.branchId,
   );
   const payingSaleId = payingSale?._id;
+  const {
+    branchId: selectedBranchId,
+    status: selectedStatus,
+    dateFrom,
+    dateTo,
+  } = filters;
 
   useEffect(() => {
     const timeout = setTimeout(
@@ -160,6 +203,15 @@ export function DeferredSalesSection({
     );
     return () => clearTimeout(timeout);
   }, [clientPhoneSearch]);
+
+  useEffect(() => {
+    const timeout = setTimeout(
+      () =>
+        setDebouncedReceiptNumberSearch(filters.receiptNumber.trim()),
+      250,
+    );
+    return () => clearTimeout(timeout);
+  }, [filters.receiptNumber]);
 
   const handleUnauthorized = useCallback(
     (error: unknown) => {
@@ -236,6 +288,15 @@ export function DeferredSalesSection({
           page,
           limit: pageSize,
           ...(user.role === "cashier" ? { branchId: user.branchId } : {}),
+          ...(isAdmin && selectedBranchId
+            ? { branchId: selectedBranchId }
+            : {}),
+          ...(isAdmin && debouncedReceiptNumberSearch
+            ? { receiptNumber: debouncedReceiptNumberSearch }
+            : {}),
+          ...(selectedStatus ? { status: selectedStatus } : {}),
+          ...(dateFrom ? { dateFrom } : {}),
+          ...(dateTo ? { dateTo } : {}),
           ...(user.role === "cashier" && debouncedClientPhoneSearch
             ? { clientPhoneNumber: debouncedClientPhoneSearch }
             : {}),
@@ -263,13 +324,19 @@ export function DeferredSalesSection({
   }, [
     authLoading,
     debouncedClientPhoneSearch,
+    debouncedReceiptNumberSearch,
+    dateFrom,
     handleUnauthorized,
+    isAdmin,
     page,
     refreshCount,
     retryCount,
+    selectedBranchId,
+    selectedStatus,
     t,
     token,
     user,
+    dateTo,
   ]);
 
   function openPayment(record: DeferredSaleRecord) {
@@ -412,6 +479,25 @@ export function DeferredSalesSection({
     (isAdmin
       ? true
       : user?.role === "cashier" && Boolean(user.branchId));
+  const hasFilters = Boolean(
+    clientPhoneSearch.trim() ||
+      filters.receiptNumber.trim() ||
+      selectedBranchId ||
+      selectedStatus ||
+      dateFrom ||
+      dateTo,
+  );
+
+  function updateFilters(update: Partial<DeferredSalesFilters>) {
+    setFilters((current) => ({ ...current, ...update }));
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setFilters(initialDeferredSalesFilters);
+    setClientPhoneSearch("");
+    setPage(1);
+  }
 
   return (
     <>
@@ -440,24 +526,128 @@ export function DeferredSalesSection({
               )}
             </div>
           </div>
-          {user?.role === "cashier" && (
-            <label className="relative mt-4 block max-w-sm">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            {isAdmin && (
+              <label className="relative sm:col-span-2 xl:col-span-2">
+                <span className="sr-only">{sales("filters.search")}</span>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  value={filters.receiptNumber}
+                  onChange={(event) =>
+                    updateFilters({ receiptNumber: event.currentTarget.value })
+                  }
+                  placeholder={sales("filters.searchPlaceholder")}
+                  className="ps-9"
+                />
+              </label>
+            )}
+            {isAdmin && (
+              <label>
+                <span className="sr-only">{sales("filters.branch")}</span>
+                <select
+                  value={selectedBranchId}
+                  onChange={(event) =>
+                    updateFilters({ branchId: event.currentTarget.value })
+                  }
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                >
+                  <option value="">{sales("filters.allBranches")}</option>
+                  {branches.map((branch) => (
+                    <option key={branch._id} value={branch._id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              <span className="sr-only">{sales("filters.status")}</span>
+              <select
+                value={selectedStatus}
+                onChange={(event) =>
+                  updateFilters({ status: event.currentTarget.value })
+                }
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+              >
+                <option value="">{sales("filters.allStatuses")}</option>
+                {receiptStatusFilterOptions.map((status) => {
+                  const key = getReceiptStatusTranslationKey(status);
+                  return (
+                    <option key={status} value={status}>
+                      {key ? cashier(key) : status}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            {user?.role === "cashier" && (
+              <label className="relative">
+                <span className="sr-only">{t("filter.clientPhone")}</span>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  value={clientPhoneSearch}
+                  onChange={(event) => {
+                    setClientPhoneSearch(event.currentTarget.value);
+                    setPage(1);
+                  }}
+                  placeholder={t("filter.clientPhone")}
+                  className="ps-9"
+                />
+              </label>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span>{sales("filters.from")}</span>
               <Input
-                type="search"
-                value={clientPhoneSearch}
-                onChange={(event) => {
-                  setClientPhoneSearch(event.currentTarget.value);
-                  setPage(1);
-                }}
-                aria-label={t("filter.clientPhone")}
-                placeholder={t("filter.clientPhone")}
-                className="ps-9"
+                type="date"
+                value={dateFrom}
+                onChange={(event) =>
+                  updateFilters({ dateFrom: event.currentTarget.value })
+                }
+                className="w-40"
               />
             </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span>{sales("filters.to")}</span>
+              <Input
+                type="date"
+                value={dateTo}
+                onChange={(event) =>
+                  updateFilters({ dateTo: event.currentTarget.value })
+                }
+                className="w-40"
+              />
+            </label>
+            {hasFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+              >
+                <X aria-hidden="true" />
+                {sales("filters.clear")}
+              </Button>
+            )}
+          </div>
+          {isAdmin && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {sales("filters.searchExact")}
+            </p>
+          )}
+          {isAdmin && branchesError && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {branchesError}
+            </p>
           )}
         </CardHeader>
         {feedback && (
@@ -469,7 +659,7 @@ export function DeferredSalesSection({
           </p>
         )}
         <CardContent className="overflow-x-auto p-0">
-          <table className="w-full min-w-[880px] text-start text-sm">
+          <table className="w-full min-w-[960px] text-start text-sm">
             <thead className="bg-muted/40">
               <tr className="border-b border-border">
                 <th scope="col" className="px-5 py-3.5 text-start font-medium">
@@ -496,6 +686,13 @@ export function DeferredSalesSection({
                   data-column-align="center"
                   className="px-5 py-3.5 font-medium"
                 >
+                  {t("table.status")}
+                </th>
+                <th
+                  scope="col"
+                  data-column-align="center"
+                  className="px-5 py-3.5 font-medium"
+                >
                   {t("table.remaining")}
                 </th>
                 <th
@@ -510,7 +707,7 @@ export function DeferredSalesSection({
             <tbody className="divide-y divide-border">
               {loadState === "loading" ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center">
+                  <td colSpan={8} className="px-5 py-10 text-center">
                     <span
                       role="status"
                       className="text-sm text-muted-foreground"
@@ -521,7 +718,7 @@ export function DeferredSalesSection({
                 </tr>
               ) : loadState === "error" ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center">
+                  <td colSpan={8} className="px-5 py-8 text-center">
                     <p role="alert" className="text-sm text-destructive">
                       {loadError}
                     </p>
@@ -542,6 +739,12 @@ export function DeferredSalesSection({
                   const account = getAccount(record.clientDeferredAccountId);
                   const client = getClient(account?.clientId);
                   const receiptNumber = getReceiptNumber(record);
+                  const receiptStatus = receipt?.status;
+                  const statusKey = receiptStatus
+                    ? getReceiptStatusTranslationKey(
+                        receiptStatus as ReceiptSaleStatus,
+                      )
+                    : undefined;
 
                   return (
                     <tr key={record._id} className="hover:bg-muted/30">
@@ -573,6 +776,15 @@ export function DeferredSalesSection({
                               timeStyle: "short",
                             })
                           : t("table.unavailable")}
+                      </td>
+                      <td data-column-align="center" className="px-5 py-4">
+                        {receiptStatus ? (
+                          <StatusBadge status={receiptStatus}>
+                            {statusKey ? cashier(statusKey) : receiptStatus}
+                          </StatusBadge>
+                        ) : (
+                          t("table.unavailable")
+                        )}
                       </td>
                       <td
                         dir="ltr"
@@ -618,7 +830,7 @@ export function DeferredSalesSection({
               ) : (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-5 py-10 text-center text-muted-foreground"
                   >
                     {t("states.empty")}

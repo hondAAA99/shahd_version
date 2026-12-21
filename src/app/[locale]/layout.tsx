@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
+import { GlobalEnterNavigation } from "@/components/forms/global-enter-navigation";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { AuthProvider } from "@/features/auth/providers/auth-provider";
 import { intlFormats, isLocale, localeSettings, routing } from "@/i18n/routing";
@@ -75,6 +76,7 @@ export default async function LocaleLayout({
             disableTransitionOnChange
             scriptProps={{ type: "application/json" }}
           >
+            <GlobalEnterNavigation />
             <AuthProvider>{children}</AuthProvider>
           </ThemeProvider>
         </NextIntlClientProvider>

@@ -165,12 +165,13 @@
   },
   "reports": {
     "title": "Reports",
-    "description": "Review sales analytics and historical records across your business.",
+    "description": "Review sales and maintenance analytics and historical records across your business.",
     "groupsLabel": "Report categories",
     "itemsLabel": "Reports in this category",
     "retry": "Retry",
     "groups": {
       "sales": "Sales",
+      "maintenance": "Maintenance",
       "inventory": "Inventory",
       "suppliers": "Suppliers",
       "branches": "Branch management",
@@ -179,6 +180,7 @@
     },
     "items": {
       "salesDashboard": "Sales dashboard",
+      "maintenanceStatistics": "Maintenance statistics",
       "stockHistory": "Stock history",
       "stockTransfers": "Stock transfers",
       "inventorySpareTransfers": "Spare transfer history",
@@ -196,7 +198,6 @@
       "label": "Maintenance management sections",
       "orders": "Maintenance orders",
       "cashier": "Repair dashboard",
-      "statistics": "Maintenance statistics",
       "spares": "Spares"
     },
     "actions": {
@@ -1576,6 +1577,7 @@
         "phone": "Phone number",
         "branch": "Branch",
         "date": "Date",
+        "status": "Receipt status",
         "remaining": "Remaining amount",
         "actions": "Actions",
         "unavailable": "Not available"
@@ -2512,7 +2514,7 @@
           "addTitle": "Add Stock to Inventory",
           "editTitle": "Update Inventory Stock",
           "addDescription": "Choose an inventory and assign an existing stock record to it.",
-          "editDescription": "Update the status of this inventory stock assignment.",
+          "editDescription": "Update the quantity and status of this inventory stock assignment.",
           "loadingInventories": "Loading inventories…",
           "noInventoriesAvailable": "There are no inventories available.",
           "selectInventoryRequired": "Select an inventory.",

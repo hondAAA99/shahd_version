@@ -998,15 +998,17 @@ export function WalletsManagement({
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-      <header className="flex items-start gap-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <WalletIcon aria-hidden="true" className="size-5" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
-        </div>
-      </header>
+      {!hideSectionNavigation && (
+        <header className="flex items-start gap-3">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <WalletIcon aria-hidden="true" className="size-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
+          </div>
+        </header>
+      )}
 
       {!hideSectionNavigation && <section aria-label={t("futureActions.label")} className="space-y-3">
         <div className="space-y-2">
