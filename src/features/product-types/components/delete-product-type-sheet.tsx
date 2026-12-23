@@ -11,10 +11,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import type { ProductType } from "../types/product-type";
+import type { ProductSubType } from "../types/product-type";
 
 type DeleteProductTypeSheetProps = {
-  productType: ProductType | null;
+  productType: ProductSubType | null;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 };
@@ -24,7 +24,8 @@ export function DeleteProductTypeSheet({
   onOpenChange,
   onConfirm,
 }: DeleteProductTypeSheetProps) {
-  const t = useTranslations("productTypes");
+  const t = useTranslations("productTypes.subTypeDelete");
+  const actions = useTranslations("productTypes.actions");
   const locale = useLocale();
 
   return (
@@ -44,24 +45,28 @@ export function DeleteProductTypeSheet({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={t("actions.close")}
-            title={t("actions.close")}
+            aria-label={actions("close")}
+            title={actions("close")}
             onClick={() => onOpenChange(false)}
             className="absolute end-3 top-3"
           >
             <X aria-hidden="true" />
           </Button>
-          <SheetTitle>{t("delete.title")}</SheetTitle>
+          <SheetTitle>{t("title")}</SheetTitle>
           <SheetDescription>
-            {t("delete.description", { name: productType?.name ?? "" })}
+            {t("description", { name: productType?.name ?? "" })}
           </SheetDescription>
         </SheetHeader>
         <SheetFooter className="flex-row justify-end p-6">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t("actions.cancel")}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            {actions("cancel")}
           </Button>
           <Button type="button" variant="destructive" onClick={onConfirm}>
-            {t("actions.delete")}
+            {actions("delete")}
           </Button>
         </SheetFooter>
       </SheetContent>

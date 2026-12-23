@@ -34,6 +34,12 @@ type StockListApiResponse = {
   data: StockApiItem[]
 }
 
+type InventoryProductStockApiResponse = {
+  stockId?: {
+    current_selling_price_per_piece?: number | string
+  } | null
+}
+
 function mapStock(item: StockApiItem): StockRecord {
   return {
     _id: item._id,
@@ -66,6 +72,28 @@ function mapStock(item: StockApiItem): StockRecord {
     current_wholesale_price_per_piece: item.current_wholesale_price_per_piece,
     current_purchase_price_per_piece: item.current_purchase_price_per_piece,
   }
+}
+
+export async function getInventoryProductSellingPrice(
+  token: string,
+  productId: string,
+): Promise<number> {
+  const normalizedProductId = productId.trim()
+  if (!normalizedProductId) {
+    throw new Error('Getting an inventory selling price requires a product ID.')
+  }
+
+  const response = await apiClient.get<InventoryProductStockApiResponse>(
+    `/inventory/stock/product/${encodeURIComponent(normalizedProductId)}`,
+    { token, cache: 'no-store' },
+  )
+  const rawPrice = response.stockId?.current_selling_price_per_piece
+  const price = rawPrice == null ? Number.NaN : Number(rawPrice)
+  if (!Number.isFinite(price) || price < 0) {
+    throw new Error('Inventory stock response contains an invalid selling price.')
+  }
+
+  return price
 }
 
 export async function listInventory(

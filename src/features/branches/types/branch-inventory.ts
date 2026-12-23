@@ -3,6 +3,7 @@ export type BranchInventoryProduct = {
   productName: string
   productNumber?: number
   serialNumber: string
+  cost?: number
   productType?: {
     _id: string
     name: string
@@ -22,6 +23,7 @@ export type BranchInventoryRecord = {
   productId: BranchInventoryProduct
   branchId?: string | { _id?: string; name?: string } | null
   branchQuantity: number
+  cost?: number
   status?: BranchStockStatus
 }
 

@@ -13,11 +13,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import type { ProductType } from "../types/product-type";
+import type { ProductSubType } from "../types/product-type";
 
 type ProductTypeFormSheetProps = {
   open: boolean;
-  productType: ProductType | null;
+  productType: ProductSubType | null;
   onOpenChange: (open: boolean) => void;
   onSubmit: (name: string) => void;
 };
@@ -28,7 +28,8 @@ export function ProductTypeFormSheet({
   onOpenChange,
   onSubmit,
 }: ProductTypeFormSheetProps) {
-  const t = useTranslations("productTypes");
+  const t = useTranslations("productTypes.subTypeForm");
+  const actions = useTranslations("productTypes.actions");
   const locale = useLocale();
   const [name, setName] = useState(productType?.name ?? "");
   const [error, setError] = useState("");
@@ -38,7 +39,7 @@ export function ProductTypeFormSheet({
     const normalizedName = name.trim();
 
     if (!normalizedName) {
-      setError(t("form.validation.required"));
+      setError(t("validation.required"));
       return;
     }
 
@@ -59,21 +60,21 @@ export function ProductTypeFormSheet({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label={t("actions.close")}
-              title={t("actions.close")}
+              aria-label={actions("close")}
+              title={actions("close")}
               onClick={() => onOpenChange(false)}
               className="absolute end-3 top-3"
             >
               <X aria-hidden="true" />
             </Button>
             <SheetTitle>
-              {productType ? t("form.editTitle") : t("form.addTitle")}
+              {productType ? t("editTitle") : t("addTitle")}
             </SheetTitle>
-            <SheetDescription>{t("form.description")}</SheetDescription>
+            <SheetDescription>{t("description")}</SheetDescription>
           </SheetHeader>
           <div className="space-y-2 p-6">
             <label htmlFor="product-type-name" className="text-sm font-medium">
-              {t("form.nameLabel")}
+              {t("nameLabel")}
             </label>
             <Input
               id="product-type-name"
@@ -87,7 +88,7 @@ export function ProductTypeFormSheet({
               aria-invalid={Boolean(error)}
               aria-required="true"
               aria-describedby={error ? "product-type-name-error" : undefined}
-              placeholder={t("form.namePlaceholder")}
+              placeholder={t("namePlaceholder")}
             />
             {error && (
               <p
@@ -105,10 +106,10 @@ export function ProductTypeFormSheet({
               variant="outline"
               onClick={() => onOpenChange(false)}
             >
-              {t("actions.cancel")}
+              {actions("cancel")}
             </Button>
             <Button type="submit">
-              {productType ? t("actions.saveChanges") : t("actions.create")}
+              {productType ? actions("saveChanges") : actions("create")}
             </Button>
           </SheetFooter>
         </form>

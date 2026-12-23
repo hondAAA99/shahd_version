@@ -2,18 +2,20 @@
 
 import { CheckCircle2, LoaderCircle, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClientOnApi } from "@/features/clients/services/clients-api-service";
 import { useAuth } from "@/features/auth/providers/auth-provider";
+import { listAllBranchInventory } from "@/features/branches/services/branch-inventory-service";
+import type { BranchInventoryRecord } from "@/features/branches/types/branch-inventory";
 import type { Branch } from "@/features/branches/types/branch";
 import type { BranchSalesman } from "@/features/employees/types/employee";
+import { getInventoryProductSellingPrice } from "@/features/inventory/services/inventory-api-service";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/format";
-import type { BranchSpare } from "../types/branch-spare";
 import {
   createMaintenanceRepair,
   type CreateMaintenanceRepairResponse,
@@ -23,7 +25,7 @@ type MaintenanceRepairOperationDialogProps = {
   open: boolean;
   isLoadingOptions: boolean;
   optionsError: string;
-  spares: BranchSpare[];
+  branchId: string;
   workers: BranchSalesman[];
   branches: Branch[];
   selectedBranchId: string;
@@ -35,7 +37,7 @@ type MaintenanceRepairOperationDialogProps = {
 };
 
 type OperationValues = {
-  spareId: string;
+  productId: string;
   workerCost: string;
   workerId: string;
   clientPhoneNumber: string;
@@ -44,7 +46,7 @@ type OperationValues = {
 };
 
 const initialValues: OperationValues = {
-  spareId: "",
+  productId: "",
   workerCost: "",
   workerId: "",
   clientPhoneNumber: "",
@@ -56,7 +58,7 @@ export function MaintenanceRepairOperationDialog({
   open,
   isLoadingOptions,
   optionsError,
-  spares,
+  branchId,
   workers,
   branches,
   selectedBranchId,
@@ -72,6 +74,30 @@ export function MaintenanceRepairOperationDialog({
   const router = useRouter();
   const { token, user } = useAuth();
   const [values, setValues] = useState(initialValues);
+  const [branchProductsQuery, setBranchProductsQuery] = useState<{
+    branchId: string;
+    retry: number;
+    status: "success" | "error";
+    records: BranchInventoryRecord[];
+    message?: string;
+  } | null>(null);
+  const [branchProductsRetry, setBranchProductsRetry] = useState(0);
+  const [productPriceQuery, setProductPriceQuery] = useState<
+    | {
+        productId: string;
+        retry: number;
+        status: "success";
+        price: number;
+      }
+    | {
+        productId: string;
+        retry: number;
+        status: "error";
+        message: string;
+      }
+    | null
+  >(null);
+  const [productPriceRetry, setProductPriceRetry] = useState(0);
   const [validationError, setValidationError] = useState("");
   const [operationError, setOperationError] = useState("");
   const [clientError, setClientError] = useState("");
@@ -83,7 +109,45 @@ export function MaintenanceRepairOperationDialog({
   const [isCreatingClient, setIsCreatingClient] = useState(false);
   const requestInFlight = useRef(false);
 
-  const selectedSpare = spares.find((spare) => spare.id === values.spareId);
+  const currentBranchProductsQuery =
+    branchProductsQuery?.branchId === branchId &&
+    branchProductsQuery.retry === branchProductsRetry
+      ? branchProductsQuery
+      : null;
+  const branchProducts =
+    currentBranchProductsQuery?.status === "success"
+      ? currentBranchProductsQuery.records
+      : [];
+  const branchProductsError =
+    currentBranchProductsQuery?.status === "error"
+      ? currentBranchProductsQuery.message ?? ""
+      : "";
+  const isBranchProductsLoading =
+    open && Boolean(token && branchId) && !currentBranchProductsQuery;
+  const selectedProduct = branchProducts.find(
+    (record) => record.productId?._id === values.productId,
+  );
+  const selectedProductId = selectedProduct?.productId?._id ?? "";
+  const currentProductPriceQuery =
+    productPriceQuery?.productId === selectedProductId &&
+    productPriceQuery.retry === productPriceRetry
+      ? productPriceQuery
+      : null;
+  const productPriceError =
+    currentProductPriceQuery?.status === "error"
+      ? currentProductPriceQuery.message
+      : "";
+  const isProductPriceLoading =
+    open &&
+    Boolean(token && selectedProductId) &&
+    !currentProductPriceQuery;
+  const productSellingPrice =
+    currentProductPriceQuery?.status === "success"
+      ? currentProductPriceQuery.price
+      : undefined;
+  const hasBranchProducts = branchProducts.some(
+    (record) => Boolean(record.productId),
+  );
   const selectedWorker = workers.find((worker) => worker._id === values.workerId);
   const responseClient = repairResult?.client;
   const clientPhone =
@@ -91,6 +155,76 @@ export function MaintenanceRepairOperationDialog({
     responseClient?.phone_number ??
     values.clientPhoneNumber;
   const resolvedClientName = clientName || responseClient?.name?.trim() || "";
+
+  useEffect(() => {
+    if (!open || !token || !branchId) return;
+
+    let active = true;
+    void listAllBranchInventory(token, branchId)
+      .then((records) => {
+        if (active) {
+          setBranchProductsQuery({
+            branchId,
+            retry: branchProductsRetry,
+            status: "success",
+            records,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof ApiClientError && error.status === 401) {
+          router.replace("/access-denied");
+        }
+        setBranchProductsQuery({
+          branchId,
+          retry: branchProductsRetry,
+          status: "error",
+          records: [],
+          message: t("branchProductsLoadError"),
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [branchId, branchProductsRetry, open, router, t, token]);
+
+  useEffect(() => {
+    if (!open || !token || !selectedProductId) return;
+
+    let active = true;
+    void getInventoryProductSellingPrice(token, selectedProductId)
+      .then((price) => {
+        if (active) {
+          setProductPriceQuery({
+            productId: selectedProductId,
+            retry: productPriceRetry,
+            status: "success",
+            price,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof ApiClientError && error.status === 401) {
+          router.replace("/access-denied");
+        }
+        setProductPriceQuery({
+          productId: selectedProductId,
+          retry: productPriceRetry,
+          status: "error",
+          message:
+            error instanceof ApiClientError && error.status === 404
+              ? t("productPriceNotFound")
+              : t("productPriceLoadError"),
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [open, productPriceRetry, router, selectedProductId, t, token]);
 
   function update<K extends keyof OperationValues>(
     key: K,
@@ -113,7 +247,11 @@ export function MaintenanceRepairOperationDialog({
 
   function handleOpenChange(nextOpen: boolean) {
     if (requestInFlight.current) return;
-    if (!nextOpen) reset();
+    if (!nextOpen) {
+      reset();
+      setBranchProductsQuery(null);
+      setProductPriceQuery(null);
+    }
     onOpenChange(nextOpen);
   }
 
@@ -144,16 +282,16 @@ export function MaintenanceRepairOperationDialog({
       setOperationError(t("sessionExpired"));
       return;
     }
-    if (!selectedSpare || !selectedWorker) {
+    if (!selectedProduct?.productId || !selectedWorker) {
       setValidationError(t("validation.selectOptions"));
       return;
     }
     if (
-      selectedSpare.sparePrice === undefined ||
-      !Number.isFinite(selectedSpare.sparePrice) ||
-      selectedSpare.sparePrice < 0
+      productSellingPrice === undefined ||
+      !Number.isFinite(productSellingPrice) ||
+      productSellingPrice < 0
     ) {
-      setValidationError(t("validation.sparePriceUnavailable"));
+      setValidationError(t("validation.productPriceUnavailable"));
       return;
     }
     if (
@@ -175,7 +313,7 @@ export function MaintenanceRepairOperationDialog({
     setOperationError("");
     try {
       const result = await createMaintenanceRepair(token, {
-        spareId: selectedSpare.id,
+        spareId: selectedProduct.productId._id,
         ...(user?.role === "admin" ? { branchId } : {}),
         worker_cost: workerCost,
         workerId: selectedWorker._id,
@@ -369,6 +507,27 @@ export function MaintenanceRepairOperationDialog({
                     </Button>
                   </div>
                 )}
+                {isBranchProductsLoading && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {t("branchProductsLoading")}
+                  </p>
+                )}
+                {branchProductsError && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p role="alert" className="text-sm text-destructive">
+                      {branchProductsError}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setBranchProductsRetry((current) => current + 1)
+                      }
+                    >
+                      {t("actions.retry")}
+                    </Button>
+                  </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   {showBranchSelect && (
                     <SelectField
@@ -378,8 +537,9 @@ export function MaintenanceRepairOperationDialog({
                       value={selectedBranchId}
                       disabled={isLoadingOptions || branches.length === 0}
                       onChange={(branchId) => {
-                        update("spareId", "");
+                        update("productId", "");
                         update("workerId", "");
+                        setBranchProductsRetry((current) => current + 1);
                         onBranchChange(branchId);
                       }}
                     >
@@ -391,29 +551,65 @@ export function MaintenanceRepairOperationDialog({
                     </SelectField>
                   )}
                   <SelectField
-                    id="maintenance-repair-spare"
-                    label={t("fields.spareName")}
-                    placeholder={t("selectSpare")}
-                    value={values.spareId}
-                    disabled={isLoadingOptions || spares.length === 0}
-                    onChange={(value) => update("spareId", value)}
-                  >
-                    {spares.map((spare) => (
-                      <option key={spare.id} value={spare.id}>
-                        {spare.spareName}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <Field
-                    id="maintenance-repair-cost"
-                    label={t("fields.cost")}
-                    value={
-                      selectedSpare?.sparePrice !== undefined
-                        ? formatCurrency(selectedSpare.sparePrice, locale)
-                        : ""
+                    id="maintenance-repair-product"
+                    label={t("fields.productName")}
+                    placeholder={t("selectBranchProduct")}
+                    value={values.productId}
+                    disabled={
+                      isLoadingOptions ||
+                      isBranchProductsLoading ||
+                      Boolean(branchProductsError) ||
+                      !branchId ||
+                      !hasBranchProducts
                     }
-                    readOnly
-                  />
+                    onChange={(value) => update("productId", value)}
+                  >
+                    {branchProducts.map((record) =>
+                      record.productId ? (
+                        <option
+                          key={record._id}
+                          value={record.productId._id}
+                        >
+                          {record.productId.productName} —{" "}
+                          {record.productId.serialNumber}
+                        </option>
+                      ) : null,
+                    )}
+                  </SelectField>
+                  <div className="space-y-2">
+                    <Field
+                      id="maintenance-repair-selling-price"
+                      label={t("fields.sellingPrice")}
+                      value={
+                        productSellingPrice !== undefined &&
+                        Number.isFinite(productSellingPrice)
+                          ? formatCurrency(productSellingPrice, locale)
+                          : ""
+                      }
+                      readOnly
+                    />
+                    {isProductPriceLoading && (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {t("productPriceLoading")}
+                      </p>
+                    )}
+                    {productPriceError && (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p role="alert" className="text-sm text-destructive">
+                          {productPriceError}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            setProductPriceRetry((current) => current + 1)
+                          }
+                        >
+                          {t("actions.retry")}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                   <Field
                     id="maintenance-repair-worker-cost"
                     label={t("fields.workerCost")}
@@ -469,11 +665,14 @@ export function MaintenanceRepairOperationDialog({
                     className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
-                {spares.length === 0 && !isLoadingOptions && (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {t("sparesUnavailable")}
-                  </p>
-                )}
+                {!hasBranchProducts &&
+                  !isLoadingOptions &&
+                  !isBranchProductsLoading &&
+                  !branchProductsError && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {t("branchProductsUnavailable")}
+                    </p>
+                  )}
                 {workers.length === 0 && !isLoadingOptions && (
                   <p role="status" className="text-sm text-muted-foreground">
                     {t("workersUnavailable")}
@@ -504,8 +703,14 @@ export function MaintenanceRepairOperationDialog({
                   disabled={
                     isSubmitting ||
                     isLoadingOptions ||
+                    isBranchProductsLoading ||
+                    isProductPriceLoading ||
                     Boolean(optionsError) ||
-                    spares.length === 0 ||
+                    Boolean(branchProductsError) ||
+                    Boolean(productPriceError) ||
+                    productSellingPrice === undefined ||
+                    !branchId ||
+                    !hasBranchProducts ||
                     workers.length === 0
                   }
                 >

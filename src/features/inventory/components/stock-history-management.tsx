@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/providers/auth-provider";
@@ -15,6 +15,7 @@ import {
   listStockHistory,
   resolveStockHistoryProduct,
 } from "../services/stock-history-service";
+import { printStockHistoryRecord } from "../services/stock-history-print";
 import type {
   StockHistoryItem,
   StockHistoryPage,
@@ -45,6 +46,8 @@ async function listAllCatalogueProducts(token: string): Promise<ProductDetail[]>
 
 export function StockHistoryManagement() {
   const t = useTranslations("stockHistory");
+  const commonT = useTranslations("common");
+  const locale = useLocale() === "ar" ? "ar" : "en";
   const router = useRouter();
   const { token } = useAuth();
   const [products, setProducts] = useState<ProductDetail[]>([]);
@@ -234,6 +237,23 @@ export function StockHistoryManagement() {
     }
   }
 
+  function handlePrint(record: StockHistoryItem) {
+    setFeedback("");
+    const opened = printStockHistoryRecord(record, locale, {
+      appTitle: commonT("appTitle"),
+      title: t("print.title"),
+      product: t("table.product"),
+      productNumber: commonT("productNumber"),
+      supplier: t("table.supplier"),
+      supplierPhone: t("details.supplierPhone"),
+      date: t("table.date"),
+      quantity: t("table.quantity"),
+      purchasePrice: t("table.batchPurchasePrice"),
+      unavailable: t("details.notAvailable"),
+    });
+    if (!opened) setFeedback(t("feedback.printPopupBlocked"));
+  }
+
   function clearFilters() {
     setProductId("all");
     setSupplierId("");
@@ -352,6 +372,7 @@ export function StockHistoryManagement() {
             }
           }}
           onView={handleView}
+          onPrint={handlePrint}
         />
       )}
 

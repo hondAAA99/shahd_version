@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Search } from "lucide-react";
+import { Eye, Printer, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,6 +31,7 @@ type StockHistoryTableProps = {
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
   onView: (record: StockHistoryItem) => void;
+  onPrint: (record: StockHistoryItem) => void;
 };
 
 export function StockHistoryTable({
@@ -52,6 +53,7 @@ export function StockHistoryTable({
   onPageChange,
   onPageSizeChange,
   onView,
+  onPrint,
 }: StockHistoryTableProps) {
   const t = useTranslations("stockHistory");
   const commonT = useTranslations("common");
@@ -79,23 +81,38 @@ export function StockHistoryTable({
     return formatDate(value, locale, { dateStyle: "medium" });
   }
 
-  function viewAction(record: StockHistoryItem) {
+  function recordActions(record: StockHistoryItem) {
     const productName =
       record.productId?.productName ?? t("details.notAvailable");
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-label={t("actions.viewNamed", {
-          name: productName,
-        })}
-        onClick={() => onView(record)}
-      >
-        <Eye aria-hidden="true" />
-        <span className="hidden sm:inline">{t("actions.viewDetails")}</span>
-        <span className="sm:hidden">{t("actions.view")}</span>
-      </Button>
+      <div className="flex items-center justify-end gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={t("actions.viewNamed", {
+            name: productName,
+          })}
+          title={t("actions.viewDetails")}
+          onClick={() => onView(record)}
+        >
+          <Eye aria-hidden="true" />
+          <span className="hidden sm:inline">{t("actions.viewDetails")}</span>
+          <span className="sm:hidden">{t("actions.view")}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t("actions.printNamed", {
+            name: productName,
+          })}
+          title={t("actions.print")}
+          onClick={() => onPrint(record)}
+        >
+          <Printer aria-hidden="true" />
+        </Button>
+      </div>
     );
   }
 
@@ -238,7 +255,7 @@ export function StockHistoryTable({
                     <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatCurrency(record.batch_purchase_price, locale)}</td>
                     <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatCurrency(record.batch_wholesale_price, locale)}</td>
                     <td dir="ltr" data-column-align="center" className="px-3 py-4 tabular-nums">{formatNumber(record.profit_margin, locale)}</td>
-                    <td data-column-align="actions" className="px-4 py-3">{viewAction(record)}</td>
+                    <td data-column-align="actions" className="px-4 py-3">{recordActions(record)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -259,7 +276,7 @@ export function StockHistoryTable({
                       {record.supplierId?.name ?? t("details.notAvailable")}
                     </p>
                   </div>
-                  {viewAction(record)}
+                  {recordActions(record)}
                 </div>
                 <dl className="mt-3 grid gap-2 text-sm">
                   <MobileDetail

@@ -6,13 +6,20 @@ import type {
   BranchStockStatus,
 } from '../types/branch-inventory'
 
-type BranchInventoryApiProduct = NonNullable<BranchInventoryProduct>
+type BranchInventoryApiProduct = Omit<
+  NonNullable<BranchInventoryProduct>,
+  'cost'
+> & {
+  cost?: number | string | null
+}
+type BranchInventoryApiCost = number | string | null
 
 type BranchInventoryApiRecord = {
   _id: string
   productId: BranchInventoryApiProduct | null
   branchId?: string | { _id?: string; name?: string } | null
   branchQuantity: number
+  cost?: BranchInventoryApiCost
   status?: BranchStockStatus
 }
 
@@ -40,11 +47,22 @@ type BranchInventoryListApiResponse = {
 }
 
 function mapRecord(record: BranchInventoryApiRecord): BranchInventoryRecord {
+  const productCost =
+    record.productId?.cost == null ? undefined : Number(record.productId.cost)
+  const cost =
+    record.cost == null ? productCost : Number(record.cost)
+
   return {
     _id: record._id,
-    productId: record.productId,
+    productId: record.productId
+      ? {
+          ...record.productId,
+          cost: productCost,
+        }
+      : null,
     ...(record.branchId ? { branchId: record.branchId } : {}),
     branchQuantity: record.branchQuantity,
+    ...(cost !== undefined ? { cost } : {}),
     ...(record.status ? { status: record.status } : {}),
   }
 }
@@ -107,6 +125,34 @@ export async function listBranchInventory(
     totalItems: response.meta.totalDoc,
     totalPages: response.meta.totalPages,
   }
+}
+
+export async function listAllBranchInventory(
+  token: string,
+  branchId: string,
+): Promise<BranchInventoryRecord[]> {
+  const normalizedBranchId = branchId.trim()
+  if (!normalizedBranchId || normalizedBranchId === 'admin') {
+    throw new Error('Listing branch inventory requires a real branch ID.')
+  }
+
+  const firstPage = await listBranchInventory(token, {
+    page: 1,
+    limit: 100,
+    branchId: normalizedBranchId,
+  })
+  const records = [...firstPage.items]
+
+  for (let page = 2; page <= firstPage.totalPages; page += 1) {
+    const result = await listBranchInventory(token, {
+      page,
+      limit: 100,
+      branchId: normalizedBranchId,
+    })
+    records.push(...result.items)
+  }
+
+  return records
 }
 
 export async function searchBranchInventoryBySerialNumber(

@@ -36,7 +36,6 @@ import type {
 import { DeleteStockSheet } from "./delete-stock-sheet";
 import { InventoriesManagement } from "./inventories-management";
 import { InventoryStockManagement } from "./inventory-stock-management";
-import { InventorySparesManagement } from "@/features/maintenance/components/inventory-spares-management";
 import { StockDetailsSheet } from "./stock-details-sheet";
 import { StockFormSheet } from "./stock-form-sheet";
 import { InventoryStockWorkflowSheet } from "./inventory-stock-workflow-sheet";
@@ -66,7 +65,6 @@ async function listAllCatalogueProducts(token: string): Promise<ProductDetail[]>
 const inventoryGroups = [
   "productsAndStock",
   "inventoriesAndTransfers",
-  "inventorySpares",
 ] as const;
 const productsAndStockSections = [
   "products",
@@ -77,13 +75,10 @@ const inventoriesAndTransfersSections = [
   "inventories",
   "inventoryStocks",
 ] as const;
-const inventorySparesSections = ["spares"] as const;
-
 type InventoryGroup = (typeof inventoryGroups)[number];
 type ProductsAndStockSection = (typeof productsAndStockSections)[number];
 type InventoriesAndTransfersSection =
   (typeof inventoriesAndTransfersSections)[number];
-type InventorySparesSection = (typeof inventorySparesSections)[number];
 
 function InventoryTabList<T extends string>({
   items,
@@ -162,8 +157,6 @@ export function InventoryManagement() {
     useState<ProductsAndStockSection>("stock");
   const [inventoriesAndTransfersSection, setInventoriesAndTransfersSection] =
     useState<InventoriesAndTransfersSection>("inventories");
-  const [inventorySparesSection, setInventorySparesSection] =
-    useState<InventorySparesSection>("spares");
 
   return (
     <div className="mx-auto w-full max-w-[90rem] space-y-6">
@@ -212,7 +205,7 @@ export function InventoryManagement() {
               ) : null}
             </div>
           </>
-        ) : group === "inventoriesAndTransfers" ? (
+        ) : (
           <>
             <InventoryTabList
               items={inventoriesAndTransfersSections}
@@ -235,28 +228,6 @@ export function InventoryManagement() {
               {inventoriesAndTransfersSection === "inventoryStocks" ? (
                 <InventoryStockManagement />
               ) : null}
-            </div>
-          </>
-        ) : (
-          <>
-            <InventoryTabList
-              items={inventorySparesSections}
-              selected={inventorySparesSection}
-              onSelect={setInventorySparesSection}
-              labelFor={(item) =>
-                t(`sections.inventorySparesTabs.${item}`)
-              }
-              ariaLabel={t("sections.inventorySparesNavigationLabel")}
-              idPrefix="inventory-spares"
-              locale={locale}
-            />
-            <div
-              id={`inventory-spares-panel-${inventorySparesSection}`}
-              role="tabpanel"
-              aria-labelledby={`inventory-spares-tab-${inventorySparesSection}`}
-              tabIndex={0}
-            >
-              <InventorySparesManagement />
             </div>
           </>
         )}
@@ -542,7 +513,6 @@ function MainStockManagement() {
       setPage(1);
       setStatus("all");
       await loadStockPage(1, pageSize, "all");
-      closeEditor(false);
       return true;
     } catch (error) {
       handleApiError(error, t("feedback.saveError"));

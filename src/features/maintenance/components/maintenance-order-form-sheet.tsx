@@ -29,6 +29,7 @@ type MaintenanceOrderFormSheetProps = {
   branches: Branch[];
   isLoadingOptions: boolean;
   isSaving: boolean;
+  submitError?: string;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: MaintenanceOrderSubmitValues) => Promise<boolean>;
 };
@@ -59,6 +60,7 @@ export function MaintenanceOrderFormSheet({
   branches,
   isLoadingOptions,
   isSaving,
+  submitError = "",
   onOpenChange,
   onSubmit,
 }: MaintenanceOrderFormSheetProps) {
@@ -303,6 +305,11 @@ export function MaintenanceOrderFormSheet({
                   ))}
                 </select>
               </div>
+            )}
+            {submitError && (
+              <p role="alert" className="text-sm text-destructive">
+                {submitError}
+              </p>
             )}
             {validationError && (
               <p role="alert" className="text-sm text-destructive">

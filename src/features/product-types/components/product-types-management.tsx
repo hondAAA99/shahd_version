@@ -8,34 +8,42 @@ import { useAuth } from "@/features/auth/providers/auth-provider";
 import { ApiClientError } from "@/lib/api-client";
 import { useRouter } from "@/i18n/navigation";
 import {
-  createProductType,
-  deleteProductType,
-  listProductTypes,
+  createProductSubType,
+  deleteProductSubType,
+  listProductSubTypes,
   searchProductTypes,
   sortProductTypes,
-  updateProductType,
+  updateProductSubType,
 } from "../services/product-types-service";
 import type {
-  ProductType,
+  ProductSubType,
   ProductTypeSortKey,
   SortDirection,
 } from "../types/product-type";
 import { DeleteProductTypeSheet } from "./delete-product-type-sheet";
 import { ProductTypeFormSheet } from "./product-type-form-sheet";
 import { ProductTypesTable } from "./product-types-table";
+import { ProductSubTypeDetailsSheet } from "./product-sub-type-details-sheet";
 
-export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: boolean } = {}) {
+export function ProductTypesManagement({
+  hideHeader = false,
+}: { hideHeader?: boolean } = {}) {
   const t = useTranslations("productTypes");
   const activeLocale = useLocale() === "ar" ? "ar" : "en";
   const router = useRouter();
   const { token, user } = useAuth();
-  const [productTypes, setProductTypes] = useState<ProductType[]>([]);
+  const [productTypes, setProductTypes] = useState<ProductSubType[]>([]);
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<ProductTypeSortKey>("createdAt");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("descending");
+  const [sortDirection, setSortDirection] =
+    useState<SortDirection>("descending");
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingProductType, setEditingProductType] = useState<ProductType | null>(null);
-  const [deletingProductType, setDeletingProductType] = useState<ProductType | null>(null);
+  const [editingProductType, setEditingProductType] =
+    useState<ProductSubType | null>(null);
+  const [deletingProductType, setDeletingProductType] =
+    useState<ProductSubType | null>(null);
+  const [viewingProductSubType, setViewingProductSubType] =
+    useState<ProductSubType | null>(null);
   const [feedback, setFeedback] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const canCreate = user?.role === "admin" || user?.role === "inventory-man";
@@ -49,7 +57,7 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
 
     try {
       setIsLoading(true);
-      const nextProductTypes = await listProductTypes(token);
+      const nextProductTypes = await listProductSubTypes(token);
       setProductTypes(nextProductTypes);
     } catch (error) {
       const message =
@@ -89,7 +97,7 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
     setFeedback("");
   }
 
-  function openEditForm(productType: ProductType) {
+  function openEditForm(productType: ProductSubType) {
     if (!canManage) return;
     setEditingProductType(productType);
     setEditorOpen(true);
@@ -106,10 +114,10 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
 
     try {
       if (editingProductType) {
-        await updateProductType(token, editingProductType._id, name);
+        await updateProductSubType(token, editingProductType._id, name);
         setFeedback(t("feedback.updated"));
       } else {
-        await createProductType(token, name);
+        await createProductSubType(token, name);
         setFeedback(t("feedback.created"));
       }
 
@@ -132,7 +140,7 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
     if (!deletingProductType || !token || !canManage) return;
 
     try {
-      await deleteProductType(token, deletingProductType._id);
+      await deleteProductSubType(token, deletingProductType._id);
       setFeedback(t("feedback.deleted"));
       await loadProductTypes();
       setDeletingProductType(null);
@@ -171,7 +179,11 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
           </div>
         )}
         {canCreate && (
-          <Button type="button" onClick={openCreateForm} className={`w-full sm:w-auto ${hideHeader ? "sm:ms-auto" : ""}`}>
+          <Button
+            type="button"
+            onClick={openCreateForm}
+            className={`w-full sm:w-auto ${hideHeader ? "sm:ms-auto" : ""}`}
+          >
             <Plus aria-hidden="true" />
             {t("actions.add")}
           </Button>
@@ -201,6 +213,7 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
           }}
           onSort={handleSort}
           onAdd={openCreateForm}
+          onDetails={setViewingProductSubType}
           onEdit={openEditForm}
           onDelete={(productType) => {
             setDeletingProductType(productType);
@@ -222,6 +235,13 @@ export function ProductTypesManagement({ hideHeader = false }: { hideHeader?: bo
           if (!open) setDeletingProductType(null);
         }}
         onConfirm={handleDelete}
+      />
+      <ProductSubTypeDetailsSheet
+        key={viewingProductSubType?._id ?? "closed"}
+        productSubType={viewingProductSubType}
+        onOpenChange={(open) => {
+          if (!open) setViewingProductSubType(null);
+        }}
       />
     </div>
   );

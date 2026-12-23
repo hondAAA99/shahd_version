@@ -6,19 +6,26 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CategoryBadge } from "@/components/ui/list-value-badge";
-import type { ProductType } from "@/features/product-types/types/product-type";
+import type {
+  ProductSubType,
+  ProductType,
+} from "@/features/product-types/types/product-type";
 import type { ProductDetail, ProductPage } from "../types/product";
 
 type ProductsTableProps = {
   products: ProductPage;
+  productSubTypes: ProductSubType[];
   productTypes: ProductType[];
+  isLoadingProductTypes: boolean;
   query: string;
+  productSubTypeId: string;
   productTypeId: string;
   hasProducts: boolean;
   canCreate: boolean;
   canEdit: boolean;
   canDelete: boolean;
   onQueryChange: (query: string) => void;
+  onProductSubTypeChange: (id: string) => void;
   onProductTypeChange: (id: string) => void;
   onClearFilters: () => void;
   onPageChange: (page: number) => void;
@@ -31,14 +38,18 @@ type ProductsTableProps = {
 
 export function ProductsTable({
   products,
+  productSubTypes,
   productTypes,
+  isLoadingProductTypes,
   query,
+  productSubTypeId,
   productTypeId,
   hasProducts,
   canCreate,
   canEdit,
   canDelete,
   onQueryChange,
+  onProductSubTypeChange,
   onProductTypeChange,
   onClearFilters,
   onPageChange,
@@ -50,9 +61,13 @@ export function ProductsTable({
 }: ProductsTableProps) {
   const t = useTranslations("products");
   const commonT = useTranslations("common");
-  const start = products.totalItems === 0 ? 0 : (products.page - 1) * products.pageSize + 1;
+  const start =
+    products.totalItems === 0 ? 0 : (products.page - 1) * products.pageSize + 1;
   const end = Math.min(products.page * products.pageSize, products.totalItems);
-  const hasActiveFilters = Boolean(query.trim()) || productTypeId !== "all";
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    productSubTypeId !== "all" ||
+    productTypeId !== "all";
 
   function actions(product: ProductDetail) {
     return (
@@ -113,15 +128,43 @@ export function ProductsTable({
           </label>
           <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 md:w-auto md:min-w-64">
             <span className="shrink-0 text-sm text-muted-foreground">
-              {t("filter.label")}
+              {t("filter.subTypeLabel")}
+            </span>
+            <select
+              value={productSubTypeId}
+              onChange={(event) =>
+                onProductSubTypeChange(event.currentTarget.value)
+              }
+              aria-label={t("filter.subTypeLabel")}
+              className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
+            >
+              <option value="all">{t("filter.allSubTypes")}</option>
+              {productSubTypes.map((productSubType) => (
+                <option key={productSubType._id} value={productSubType._id}>
+                  {productSubType.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 md:w-auto md:min-w-64">
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {t("filter.nestedTypeLabel")}
             </span>
             <select
               value={productTypeId}
-              onChange={(event) => onProductTypeChange(event.currentTarget.value)}
-              aria-label={t("filter.label")}
+              disabled={isLoadingProductTypes}
+              onChange={(event) =>
+                onProductTypeChange(event.currentTarget.value)
+              }
+              aria-label={t("filter.nestedTypeLabel")}
               className="min-w-0 flex-1 bg-transparent py-2 text-sm font-medium text-foreground outline-none"
             >
-              <option value="all">{t("filter.allTypes")}</option>
+              <option value="all">{t("filter.allNestedTypes")}</option>
+              {isLoadingProductTypes && (
+                <option value="" disabled>
+                  {t("filter.loadingNestedTypes")}
+                </option>
+              )}
               {productTypes.map((productType) => (
                 <option key={productType._id} value={productType._id}>
                   {productType.name}
@@ -151,19 +194,37 @@ export function ProductsTable({
             <table className="w-full text-start text-sm">
               <thead className="bg-muted/40">
                 <tr className="border-b border-border">
-                  <th scope="col" className="px-5 py-3.5 text-start font-medium">
+                  <th
+                    scope="col"
+                    className="px-5 py-3.5 text-start font-medium"
+                  >
                     {t("table.productName")}
                   </th>
-                  <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    data-column-align="center"
+                    className="px-5 py-3.5 font-medium"
+                  >
                     {commonT("productNumber")}
                   </th>
-                  <th scope="col" data-column-align="center" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    data-column-align="center"
+                    className="px-5 py-3.5 font-medium"
+                  >
                     {t("table.serialNumber")}
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-start font-medium">
+                  <th
+                    scope="col"
+                    className="px-5 py-3.5 text-start font-medium"
+                  >
                     {t("table.productType")}
                   </th>
-                  <th scope="col" data-column-align="actions" className="px-5 py-3.5 font-medium">
+                  <th
+                    scope="col"
+                    data-column-align="actions"
+                    className="px-5 py-3.5 font-medium"
+                  >
                     {t("table.actions")}
                   </th>
                 </tr>
@@ -178,12 +239,22 @@ export function ProductsTable({
                       scope="row"
                       className="max-w-72 px-5 py-4 text-start font-medium text-foreground"
                     >
-                      <span className="block truncate">{product.productName}</span>
+                      <span className="block truncate">
+                        {product.productName}
+                      </span>
                     </th>
-                    <td dir="ltr" data-column-align="center" className="px-5 py-4 font-mono text-xs text-muted-foreground">
+                    <td
+                      dir="ltr"
+                      data-column-align="center"
+                      className="px-5 py-4 font-mono text-xs text-muted-foreground"
+                    >
                       {product.productNumber ?? "—"}
                     </td>
-                    <td dir="auto" data-column-align="center" className="px-5 py-4 font-mono text-xs text-muted-foreground">
+                    <td
+                      dir="auto"
+                      data-column-align="center"
+                      className="px-5 py-4 font-mono text-xs text-muted-foreground"
+                    >
                       {product.serialNumber}
                     </td>
                     <td className="px-5 py-4 text-muted-foreground">
@@ -191,7 +262,9 @@ export function ProductsTable({
                         {product.productType?.name ?? t("unknownProductType")}
                       </CategoryBadge>
                     </td>
-                    <td data-column-align="actions" className="px-4 py-3">{actions(product)}</td>
+                    <td data-column-align="actions" className="px-4 py-3">
+                      {actions(product)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -211,8 +284,12 @@ export function ProductsTable({
                 </div>
                 <dl className="mt-3 grid gap-2 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <dt className="text-muted-foreground">{commonT("productNumber")}</dt>
-                    <dd dir="ltr" className="font-mono text-xs">{product.productNumber ?? "—"}</dd>
+                    <dt className="text-muted-foreground">
+                      {commonT("productNumber")}
+                    </dt>
+                    <dd dir="ltr" className="font-mono text-xs">
+                      {product.productNumber ?? "—"}
+                    </dd>
                   </div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <dt className="text-muted-foreground">
@@ -249,7 +326,9 @@ export function ProductsTable({
                 <span>{t("pagination.pageSize")}</span>
                 <select
                   value={products.pageSize}
-                  onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
+                  onChange={(event) =>
+                    onPageSizeChange(Number(event.currentTarget.value))
+                  }
                   aria-label={t("pagination.pageSize")}
                   className="h-8 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 >
@@ -295,7 +374,9 @@ export function ProductsTable({
             <Search aria-hidden="true" className="size-5" />
           </span>
           <h2 className="mt-4 text-base font-semibold">
-            {hasProducts ? t("empty.noMatchesTitle") : t("empty.noRecordsTitle")}
+            {hasProducts
+              ? t("empty.noMatchesTitle")
+              : t("empty.noRecordsTitle")}
           </h2>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
             {hasProducts

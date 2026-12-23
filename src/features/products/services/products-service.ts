@@ -47,7 +47,7 @@ type ProductCreateApiResponse = {
 
 export async function listProducts(
   token: string,
-  params: { page: number; limit: number; productType?: string },
+  params: { page: number; limit: number; productType?: string; sub?: string },
 ): Promise<ProductPage> {
   const response = await apiClient.get<ProductListApiResponse>("/products", {
     token,
@@ -55,10 +55,10 @@ export async function listProducts(
     params: {
       page: params.page,
       limit: params.limit,
-      productType:
-        params.productType && params.productType !== "all"
-          ? params.productType
-          : "",
+      ...(params.productType && params.productType !== "all"
+        ? { productType: params.productType }
+        : {}),
+      ...(params.sub && params.sub !== "all" ? { sub: params.sub } : {}),
     },
   });
 
@@ -99,14 +99,12 @@ export async function listProductItems(
   });
 
   return {
-    items: response.data.map(
-      (item): ProductListItem => ({
-        _id: item._id,
-        productName: item.productName,
-        productNumber: item.productNumber,
-        serialNumber: item.serialNumber,
-      }),
-    ),
+    items: response.data.map((item): ProductListItem => ({
+      _id: item._id,
+      productName: item.productName,
+      productNumber: item.productNumber,
+      serialNumber: item.serialNumber,
+    })),
     page: response.meta.currentPage,
     pageSize: response.meta.limit,
     totalItems: response.meta.totalDoc,
@@ -114,11 +112,17 @@ export async function listProductItems(
   };
 }
 
-export async function getProduct(token: string, id: string): Promise<ProductDetail> {
-  const response = await apiClient.get<ProductDetailApiResponse>(`/products/${id}`, {
-    token,
-    cache: "no-store",
-  });
+export async function getProduct(
+  token: string,
+  id: string,
+): Promise<ProductDetail> {
+  const response = await apiClient.get<ProductDetailApiResponse>(
+    `/products/${id}`,
+    {
+      token,
+      cache: "no-store",
+    },
+  );
   const product = response.product;
 
   return {
@@ -134,7 +138,9 @@ export async function createProduct(
   token: string,
   request: CreateProductRequest,
 ): Promise<ProductCreateApiResponse> {
-  return apiClient.post<ProductCreateApiResponse>("/products", request, { token });
+  return apiClient.post<ProductCreateApiResponse>("/products", request, {
+    token,
+  });
 }
 
 export async function updateProduct(
@@ -142,7 +148,9 @@ export async function updateProduct(
   id: string,
   request: UpdateProductRequest,
 ): Promise<{ message: string }> {
-  return apiClient.patch<{ message: string }>(`/products/${id}`, request, { token });
+  return apiClient.patch<{ message: string }>(`/products/${id}`, request, {
+    token,
+  });
 }
 
 export async function deleteProduct(
@@ -152,7 +160,9 @@ export async function deleteProduct(
   return apiClient.del<{ message: string }>(`/products/${id}`, { token });
 }
 
-export function getInitialProducts(productTypes?: ProductType[]): ProductDetail[] {
+export function getInitialProducts(
+  productTypes?: ProductType[],
+): ProductDetail[] {
   return initialProducts.map((product) => {
     const productType = productTypes?.find(
       (item) => item._id === product.productTypeId,
@@ -172,19 +182,19 @@ export function getInitialProducts(productTypes?: ProductType[]): ProductDetail[
 export function filterProducts(
   products: ProductDetail[],
   query: string,
-  productTypeId = "all",
 ): ProductDetail[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
 
   return products.filter((product) => {
     const matchesQuery =
       !normalizedQuery ||
-      (product.productName ?? "").toLocaleLowerCase().includes(normalizedQuery) ||
-      (product.serialNumber ?? "").toLocaleLowerCase().includes(normalizedQuery);
-    const matchesProductType =
-      productTypeId === "all" || product.productType?._id === productTypeId;
-
-    return matchesQuery && matchesProductType;
+      (product.productName ?? "")
+        .toLocaleLowerCase()
+        .includes(normalizedQuery) ||
+      (product.serialNumber ?? "")
+        .toLocaleLowerCase()
+        .includes(normalizedQuery);
+    return matchesQuery;
   });
 }
 
@@ -195,7 +205,8 @@ export function paginateProducts(
 ): ProductPage {
   const totalItems = products.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize || 1));
-  const page = totalPages === 0 ? 1 : Math.min(Math.max(1, requestedPage), totalPages);
+  const page =
+    totalPages === 0 ? 1 : Math.min(Math.max(1, requestedPage), totalPages);
   const start = (page - 1) * pageSize;
 
   return {

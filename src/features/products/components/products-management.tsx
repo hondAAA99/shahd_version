@@ -5,10 +5,16 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/providers/auth-provider";
-import { listProductTypes } from "@/features/product-types/services/product-types-service";
+import {
+  listProductSubTypes,
+  listProductTypes,
+} from "@/features/product-types/services/product-types-service";
 import { ApiClientError } from "@/lib/api-client";
 import { useRouter } from "@/i18n/navigation";
-import type { ProductType } from "@/features/product-types/types/product-type";
+import type {
+  ProductSubType,
+  ProductType,
+} from "@/features/product-types/types/product-type";
 import {
   createProduct,
   deleteProduct,
@@ -16,7 +22,11 @@ import {
   listProducts,
   updateProduct,
 } from "../services/products-service";
-import type { ProductDetail, ProductFormValues, ProductPage } from "../types/product";
+import type {
+  ProductDetail,
+  ProductFormValues,
+  ProductPage,
+} from "../types/product";
 import { DeleteProductSheet } from "./delete-product-sheet";
 import { ProductDetailsSheet } from "./product-details-sheet";
 import { ProductTypesManagement } from "@/features/product-types/components/product-types-management";
@@ -38,6 +48,7 @@ export function ProductsManagement({
   const [section, setSection] = useState<"products" | "types">("products");
   const { token, user } = useAuth();
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
+  const [productSubTypes, setProductSubTypes] = useState<ProductSubType[]>([]);
   const [products, setProducts] = useState<ProductPage>({
     items: [],
     page: 1,
@@ -46,30 +57,40 @@ export function ProductsManagement({
     totalPages: 0,
   });
   const [query, setQuery] = useState("");
+  const [productSubTypeId, setProductSubTypeId] = useState("all");
   const [productTypeId, setProductTypeId] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<(typeof pageSizes)[number]>(50);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<ProductDetail | null>(null);
-  const [viewingProduct, setViewingProduct] = useState<ProductDetail | null>(null);
-  const [deletingProduct, setDeletingProduct] = useState<ProductDetail | null>(null);
+  const [editingProduct, setEditingProduct] = useState<ProductDetail | null>(
+    null,
+  );
+  const [viewingProduct, setViewingProduct] = useState<ProductDetail | null>(
+    null,
+  );
+  const [deletingProduct, setDeletingProduct] = useState<ProductDetail | null>(
+    null,
+  );
   const [feedback, setFeedback] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingProductTypes, setIsLoadingProductTypes] = useState(true);
 
-  const canCreate = user ? ["admin", "inventory-man"].includes(user.role) : false;
+  const canCreate = user
+    ? ["admin", "inventory-man"].includes(user.role)
+    : false;
   const canEdit = user ? user.role === "admin" : false;
   const canDelete = user ? user.role === "admin" : false;
 
   const loadProductTypes = useCallback(async () => {
     if (!token) {
       setProductTypes([]);
+      setProductSubTypes([]);
+      setIsLoadingProductTypes(false);
       return;
     }
 
-    try {
-      const nextProductTypes = await listProductTypes(token);
-      setProductTypes(nextProductTypes);
-    } catch (error) {
+    setIsLoadingProductTypes(true);
+    const reportLoadError = (error: unknown) => {
       const message =
         error instanceof ApiClientError && error.status === 401
           ? t("feedback.unauthorized")
@@ -79,13 +100,63 @@ export function ProductsManagement({
       if (error instanceof ApiClientError && error.status === 401) {
         router.replace("/access-denied");
       }
+    };
+
+    try {
+      const nextProductSubTypes = await listProductSubTypes(token);
+      setProductSubTypes(nextProductSubTypes);
+
+      const typeResults = await Promise.allSettled(
+        nextProductSubTypes.map((subType) =>
+          listProductTypes(token, subType._id),
+        ),
+      );
+      const nextProductTypes: ProductType[] = [];
+      for (const result of typeResults) {
+        if (result.status === "fulfilled") {
+          nextProductTypes.push(...result.value);
+        } else {
+          reportLoadError(result.reason);
+        }
+      }
+      setProductTypes(nextProductTypes);
+    } catch (error) {
+      reportLoadError(error);
+    } finally {
+      setIsLoadingProductTypes(false);
     }
   }, [router, t, token]);
 
+  const loadProductTypesForSubType = useCallback(
+    async (subTypeId: string) => {
+      if (!token) throw new Error("Cannot load product types without a session.");
+      try {
+        return await listProductTypes(token, subTypeId);
+      } catch (error) {
+        if (error instanceof ApiClientError && error.status === 401) {
+          router.replace("/access-denied");
+        }
+        throw error;
+      }
+    },
+    [router, token],
+  );
+
   const loadProducts = useCallback(
-    async (nextPage = page, nextPageSize = pageSize, nextProductTypeId = productTypeId) => {
+    async (
+      nextPage = page,
+      nextPageSize = pageSize,
+      nextProductSubTypeId = productSubTypeId,
+      nextProductTypeId = productTypeId,
+    ) => {
       if (!token) {
-        setProducts({ items: [], page: 1, pageSize: nextPageSize, totalItems: 0, totalPages: 0 });
+        setProducts({
+          items: [],
+          page: 1,
+          pageSize: nextPageSize,
+          totalItems: 0,
+          totalPages: 0,
+        });
         return;
       }
 
@@ -94,7 +165,12 @@ export function ProductsManagement({
         const nextPageData = await listProducts(token, {
           page: nextPage,
           limit: nextPageSize,
-          ...(nextProductTypeId !== "all" ? { productType: nextProductTypeId } : {}),
+          ...(nextProductSubTypeId !== "all"
+            ? { sub: nextProductSubTypeId }
+            : {}),
+          ...(nextProductTypeId !== "all"
+            ? { productType: nextProductTypeId }
+            : {}),
         });
         setProducts(nextPageData);
       } catch (error) {
@@ -111,7 +187,7 @@ export function ProductsManagement({
         setIsLoading(false);
       }
     },
-    [page, pageSize, productTypeId, router, t, token],
+    [page, pageSize, productSubTypeId, productTypeId, router, t, token],
   );
 
   useEffect(() => {
@@ -122,14 +198,17 @@ export function ProductsManagement({
   useEffect(() => {
     if (token) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      void loadProducts(page, pageSize, productTypeId);
+      void loadProducts(page, pageSize, productSubTypeId, productTypeId);
     }
-  }, [loadProducts, page, pageSize, productTypeId, token]);
+  }, [loadProducts, page, pageSize, productSubTypeId, productTypeId, token]);
 
   const visibleProducts = useMemo(() => {
-    const filteredItems = filterProducts(products.items, query, productTypeId);
+    const filteredItems = filterProducts(products.items, query);
     const totalItems = filteredItems.length;
-    const totalPages = Math.max(1, Math.ceil(totalItems / products.pageSize || 1));
+    const totalPages = Math.max(
+      1,
+      Math.ceil(totalItems / products.pageSize || 1),
+    );
 
     return {
       ...products,
@@ -138,7 +217,7 @@ export function ProductsManagement({
       totalItems,
       totalPages,
     };
-  }, [products, productTypeId, query]);
+  }, [products, query]);
 
   function openCreateForm() {
     setEditingProduct(null);
@@ -186,12 +265,15 @@ export function ProductsManagement({
           productType: values.productType,
           serialNumber: values.serialNumber,
         });
-        setFeedback(t("feedback.createdSerial", { serialNumber: response.serialNumber }));
+        setFeedback(
+          t("feedback.createdSerial", { serialNumber: response.serialNumber }),
+        );
       }
 
       setPage(1);
+      setProductSubTypeId("all");
       setProductTypeId("all");
-      await loadProducts(1, pageSize, "all");
+      await loadProducts(1, pageSize, "all", "all");
       closeEditor(false);
     } catch (error) {
       const message =
@@ -214,7 +296,12 @@ export function ProductsManagement({
       setFeedback(t("feedback.deleted"));
       setDeletingProduct(null);
       setViewingProduct(null);
-      await loadProducts(Math.max(1, page), pageSize, productTypeId);
+      await loadProducts(
+        Math.max(1, page),
+        pageSize,
+        productSubTypeId,
+        productTypeId,
+      );
     } catch (error) {
       const message =
         error instanceof ApiClientError && error.status === 401
@@ -230,6 +317,7 @@ export function ProductsManagement({
 
   function clearFilters() {
     setQuery("");
+    setProductSubTypeId("all");
     setProductTypeId("all");
     setPage(1);
   }
@@ -287,10 +375,8 @@ export function ProductsManagement({
                   event.preventDefault();
                   setSection(sections[nextIndex]);
                   event.currentTarget.parentElement
-                    ?.querySelectorAll<HTMLButtonElement>("[role=\"tab\"]")[
-                      nextIndex
-                    ]
-                    ?.focus();
+                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                    [nextIndex]?.focus();
                 }
               }}
               className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
@@ -299,7 +385,9 @@ export function ProductsManagement({
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              {t(`sections.${item}` as "sections.products" | "sections.types")}
+              {item === "products"
+                ? t("sections.products")
+                : t("sections.subTypes")}
             </button>
           ))}
         </div>
@@ -322,12 +410,17 @@ export function ProductsManagement({
           )}
 
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">{t("feedback.loading")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("feedback.loading")}
+            </p>
           ) : (
             <ProductsTable
               products={visibleProducts}
+              productSubTypes={productSubTypes}
               productTypes={productTypes}
+              isLoadingProductTypes={isLoadingProductTypes}
               query={query}
+              productSubTypeId={productSubTypeId}
               productTypeId={productTypeId}
               hasProducts={products.totalItems > 0}
               canCreate={canCreate}
@@ -335,6 +428,11 @@ export function ProductsManagement({
               canDelete={canDelete}
               onQueryChange={(value) => {
                 setQuery(value);
+                setPage(1);
+                setFeedback("");
+              }}
+              onProductSubTypeChange={(id) => {
+                setProductSubTypeId(id);
                 setPage(1);
                 setFeedback("");
               }}
@@ -369,7 +467,9 @@ export function ProductsManagement({
             key={`${editorOpen}:${editingProduct?._id ?? "new"}`}
             open={editorOpen}
             product={editingProduct}
+            productSubTypes={productSubTypes}
             productTypes={productTypes}
+            onLoadProductTypes={loadProductTypesForSubType}
             onOpenChange={closeEditor}
             onSubmit={handleSave}
           />

@@ -88,7 +88,7 @@ export function CashierReceiptsTable({
 
   return (
     <Card className="gap-0 overflow-hidden p-0">
-      <CardHeader className="border-b border-border p-5">
+      <CardHeader className="gap-0 border-b border-border p-5">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-1">
             <CardTitle>{t("receipts.title")}</CardTitle>
@@ -98,133 +98,133 @@ export function CashierReceiptsTable({
             {t("receipts.count", { count: total })}
           </span>
         </div>
-      </CardHeader>
 
-      <div className="grid gap-3 border-b border-border p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <div className="space-y-2">
-          <label htmlFor="cashier-receipt-number-filter" className="text-sm font-medium">
-            {t("receipts.filters.receiptNumber")}
-          </label>
-          <Input
-            id="cashier-receipt-number-filter"
-            type="search"
-            value={filterValues.receiptNumber}
-            placeholder={t("receipts.filters.receiptNumberPlaceholder")}
-            onChange={(event) =>
-              updateFilter("receiptNumber", event.currentTarget.value)
-            }
-          />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="cashier-receipt-date-from-filter" className="text-sm font-medium">
-            {t("receipts.filters.dateFrom")}
-          </label>
-          <Input
-            id="cashier-receipt-date-from-filter"
-            type="date"
-            max={filterValues.dateTo || undefined}
-            value={filterValues.dateFrom}
-            onChange={(event) => updateFilter("dateFrom", event.currentTarget.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="cashier-receipt-date-to-filter" className="text-sm font-medium">
-            {t("receipts.filters.dateTo")}
-          </label>
-          <Input
-            id="cashier-receipt-date-to-filter"
-            type="date"
-            min={filterValues.dateFrom || undefined}
-            value={filterValues.dateTo}
-            onChange={(event) => updateFilter("dateTo", event.currentTarget.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="cashier-receipt-status-filter" className="text-sm font-medium">
-            {t("receipts.filters.status")}
-          </label>
-          <select
-            id="cashier-receipt-status-filter"
-            value={filterValues.status}
-            onChange={(event) => updateFilter("status", event.currentTarget.value)}
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-          >
-            <option value="">{t("receipts.filters.allStatuses")}</option>
-            <option value="pending">{t("statuses.pending")}</option>
-            <option value="paid">{t("statuses.paid")}</option>
-            <option value="canceled">{t("statuses.canceled")}</option>
-          </select>
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="cashier-receipt-payment-filter" className="text-sm font-medium">
-            {t("receipts.filters.paymentMethod")}
-          </label>
-          <select
-            id="cashier-receipt-payment-filter"
-            value={filterValues.paymentMethod}
-            onChange={(event) =>
-              updateFilter("paymentMethod", event.currentTarget.value)
-            }
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-          >
-            <option value="">{t("receipts.filters.allPaymentMethods")}</option>
-            <option value="CASH">{t("paymentMethods.cash")}</option>
-            <option value="E-PAYMENT">{t("paymentMethods.ePayment")}</option>
-          </select>
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="cashier-receipt-employee-filter" className="text-sm font-medium">
-            {t("receipts.filters.employee")}
-          </label>
-          <select
-            id="cashier-receipt-employee-filter"
-            value={filterValues.employeeId}
-            disabled={employeeLoadState !== "ready"}
-            onChange={(event) =>
-              updateFilter("employeeId", event.currentTarget.value)
-            }
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-          >
-            <option value="">{t("receipts.filters.allEmployees")}</option>
-            {employees.map((employee) => (
-              <option key={employee._id} value={employee._id}>
-                {employee.name}
-              </option>
-            ))}
-          </select>
-          {employeeLoadState === "loading" && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t("receipts.filters.employeesLoading")}
-            </p>
-          )}
-          {employeeLoadState === "error" && (
-            <div className="flex items-center justify-between gap-2">
-              <p role="alert" className="text-xs text-destructive">
-                {employeeLoadError}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="space-y-2">
+            <label htmlFor="cashier-receipt-number-filter" className="text-sm font-medium">
+              {t("receipts.filters.receiptNumber")}
+            </label>
+            <Input
+              id="cashier-receipt-number-filter"
+              type="search"
+              value={filterValues.receiptNumber}
+              placeholder={t("receipts.filters.receiptNumberPlaceholder")}
+              onChange={(event) =>
+                updateFilter("receiptNumber", event.currentTarget.value)
+              }
+            />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="cashier-receipt-date-from-filter" className="text-sm font-medium">
+              {t("receipts.filters.dateFrom")}
+            </label>
+            <Input
+              id="cashier-receipt-date-from-filter"
+              type="date"
+              max={filterValues.dateTo || undefined}
+              value={filterValues.dateFrom}
+              onChange={(event) => updateFilter("dateFrom", event.currentTarget.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="cashier-receipt-date-to-filter" className="text-sm font-medium">
+              {t("receipts.filters.dateTo")}
+            </label>
+            <Input
+              id="cashier-receipt-date-to-filter"
+              type="date"
+              min={filterValues.dateFrom || undefined}
+              value={filterValues.dateTo}
+              onChange={(event) => updateFilter("dateTo", event.currentTarget.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="cashier-receipt-status-filter" className="text-sm font-medium">
+              {t("receipts.filters.status")}
+            </label>
+            <select
+              id="cashier-receipt-status-filter"
+              value={filterValues.status}
+              onChange={(event) => updateFilter("status", event.currentTarget.value)}
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+            >
+              <option value="">{t("receipts.filters.allStatuses")}</option>
+              <option value="pending">{t("statuses.pending")}</option>
+              <option value="paid">{t("statuses.paid")}</option>
+              <option value="canceled">{t("statuses.canceled")}</option>
+            </select>
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="cashier-receipt-payment-filter" className="text-sm font-medium">
+              {t("receipts.filters.paymentMethod")}
+            </label>
+            <select
+              id="cashier-receipt-payment-filter"
+              value={filterValues.paymentMethod}
+              onChange={(event) =>
+                updateFilter("paymentMethod", event.currentTarget.value)
+              }
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+            >
+              <option value="">{t("receipts.filters.allPaymentMethods")}</option>
+              <option value="CASH">{t("paymentMethods.cash")}</option>
+              <option value="E-PAYMENT">{t("paymentMethods.ePayment")}</option>
+            </select>
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="cashier-receipt-employee-filter" className="text-sm font-medium">
+              {t("receipts.filters.employee")}
+            </label>
+            <select
+              id="cashier-receipt-employee-filter"
+              value={filterValues.employeeId}
+              disabled={employeeLoadState !== "ready"}
+              onChange={(event) =>
+                updateFilter("employeeId", event.currentTarget.value)
+              }
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+            >
+              <option value="">{t("receipts.filters.allEmployees")}</option>
+              {employees.map((employee) => (
+                <option key={employee._id} value={employee._id}>
+                  {employee.name}
+                </option>
+              ))}
+            </select>
+            {employeeLoadState === "loading" && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("receipts.filters.employeesLoading")}
               </p>
+            )}
+            {employeeLoadState === "error" && (
+              <div className="flex items-center justify-between gap-2">
+                <p role="alert" className="text-xs text-destructive">
+                  {employeeLoadError}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onRetryEmployees}
+                >
+                  {t("actions.retry")}
+                </Button>
+              </div>
+            )}
+          </div>
+          {hasFilters && (
+            <div className="flex items-end sm:col-span-2 lg:col-span-3 xl:col-span-6">
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                onClick={onRetryEmployees}
+                onClick={onClearFilters}
               >
-                {t("actions.retry")}
+                {t("receipts.filters.clear")}
               </Button>
             </div>
           )}
         </div>
-        {hasFilters && (
-          <div className="flex items-end sm:col-span-2 lg:col-span-3 xl:col-span-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClearFilters}
-            >
-              {t("receipts.filters.clear")}
-            </Button>
-          </div>
-        )}
-      </div>
+      </CardHeader>
 
       {loadState === "loading" ? (
         <div className="flex min-h-56 items-center justify-center px-6 py-10">

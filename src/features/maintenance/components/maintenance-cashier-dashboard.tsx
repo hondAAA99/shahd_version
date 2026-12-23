@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, LoaderCircle, Search } from "lucide-react";
+import { Eye, LoaderCircle, Pencil, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,10 @@ import type { BranchSalesman } from "@/features/employees/types/employee";
 import { useRouter } from "@/i18n/navigation";
 import { ApiClientError } from "@/lib/api-client";
 import {
+  deleteMaintenanceRepair,
   getMaintenanceRepair,
   listMaintenanceRepairs,
+  updateMaintenanceRepair,
   updateMaintenanceRepairStatus,
   type MaintenanceStatusOperation,
   type MaintenanceRepairPage,
@@ -27,8 +29,11 @@ import {
   maintenanceOrderStatuses,
   type MaintenanceOrder,
   type MaintenanceOrderStatus,
+  type MaintenanceOrderSubmitValues,
 } from "../types/maintenance-order";
+import { DeleteMaintenanceOrderSheet } from "./delete-maintenance-order-sheet";
 import { MaintenanceOrderDetailsSheet } from "./maintenance-order-details-sheet";
+import { MaintenanceOrderFormSheet } from "./maintenance-order-form-sheet";
 import { MaintenanceRepairOperationDialog } from "./maintenance-repair-operation-dialog";
 
 type LoadState = "loading" | "ready" | "error";
@@ -44,7 +49,6 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
   const [workers, setWorkers] = useState<BranchSalesman[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState("");
-  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
   const [isLoadingWorkers, setIsLoadingWorkers] = useState(false);
   const [workersError, setWorkersError] = useState("");
   const workerRequestId = useRef(0);
@@ -55,10 +59,13 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
   const [listRetry, setListRetry] = useState(0);
   const [optionsRetry, setOptionsRetry] = useState(0);
   const [page, setPage] = useState(1);
-  const [phoneSearch, setPhoneSearch] = useState("");
-  const [phoneSearchQuery, setPhoneSearchQuery] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [spareFilter, setSpareFilter] = useState("all");
+  const [branchFilter, setBranchFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<MaintenanceOrderStatus | "all">("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [isRepairDialogOpen, setIsRepairDialogOpen] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [operationError, setOperationError] = useState("");
@@ -70,14 +77,21 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState("");
   const detailRequestId = useRef(0);
+  const [editorOrder, setEditorOrder] = useState<MaintenanceOrder | null>(null);
+  const [formSession, setFormSession] = useState(0);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [deleting, setDeleting] = useState<MaintenanceOrder | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     const timeout = window.setTimeout(
-      () => setPhoneSearchQuery(phoneSearch.trim()),
+      () => setOrderSearchQuery(orderSearch.trim()),
       300,
     );
     return () => window.clearTimeout(timeout);
-  }, [phoneSearch]);
+  }, [orderSearch]);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -94,9 +108,16 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
       setOptionsState("loading");
       setOptionsError("");
       try {
-        const nextSpares = await listAllBranchSpares(token, user.role === "cashier" ? { branchId: user.branchId } : {});
+        const [nextSpares, nextBranches] = await Promise.all([
+          listAllBranchSpares(
+            token,
+            user.role === "cashier" ? { branchId: user.branchId } : {},
+          ),
+          adminMode ? listBranchesFromApi(token) : Promise.resolve([]),
+        ]);
         if (!active) return;
         setSpares(nextSpares);
+        setBranches(nextBranches);
         setOptionsState("ready");
       } catch (error: unknown) {
         if (!active) return;
@@ -132,10 +153,15 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
           page,
           limit: pageSize,
           ...(user.role === "cashier" ? { branchId: user.branchId } : {}),
+          ...(adminMode && branchFilter !== "all"
+            ? { branchId: branchFilter }
+            : {}),
           ...(spareFilter !== "all" ? { spareId: spareFilter } : {}),
           ...(statusFilter !== "all" ? { status: statusFilter } : {}),
-          ...(phoneSearchQuery
-            ? { clientPhoneNumber: phoneSearchQuery }
+          ...(dateFrom ? { DateFrom: toDateBoundary(dateFrom, false) } : {}),
+          ...(dateTo ? { DateTo: toDateBoundary(dateTo, true) } : {}),
+          ...(orderSearchQuery
+            ? { search: orderSearchQuery }
             : {}),
         });
         if (!active) return;
@@ -160,7 +186,10 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
     isAuthLoading,
     listRetry,
     page,
-    phoneSearchQuery,
+    branchFilter,
+    dateFrom,
+    dateTo,
+    orderSearchQuery,
     router,
     spareFilter,
     statusFilter,
@@ -251,6 +280,110 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
     cancel: t("actions.cancelOperation"),
     delivery: t("actions.deliver"),
   };
+  const hasActiveFilters =
+    Boolean(orderSearch.trim()) ||
+    spareFilter !== "all" ||
+    statusFilter !== "all" ||
+    (adminMode && branchFilter !== "all") ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
+
+  function clearFilters() {
+    setOrderSearch("");
+    setOrderSearchQuery("");
+    setSpareFilter("all");
+    setBranchFilter("all");
+    setStatusFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setPage(1);
+  }
+
+  function openEditForm(order: MaintenanceOrder) {
+    if (!adminMode) return;
+    detailRequestId.current += 1;
+    setViewing(null);
+    setEditorOrder(order);
+    setFormSession((session) => session + 1);
+    setIsFormOpen(true);
+    setOperationError("");
+  }
+
+  async function handleSave(
+    values: MaintenanceOrderSubmitValues,
+  ): Promise<boolean> {
+    if (
+      !adminMode ||
+      user?.role !== "admin" ||
+      !token ||
+      !editorOrder ||
+      editorOrder.isLocal
+    ) {
+      setOperationError(t("sessionExpired"));
+      return false;
+    }
+
+    setIsSaving(true);
+    setOperationError("");
+    try {
+      await updateMaintenanceRepair(token, editorOrder.id, {
+        cost: values.cost,
+        spareId: values.branchSpareId,
+        worker_cost: values.workerCost,
+        workerId: values.workerId,
+        clientPhoneNumber: values.clientPhoneNumber,
+        phoneName: values.phoneName,
+        ...(values.comments.trim() ? { comments: values.comments.trim() } : {}),
+      });
+      setFeedback(t("repairUpdated"));
+      setListRetry((current) => current + 1);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        router.replace("/access-denied");
+      }
+      setOperationError(
+        error instanceof ApiClientError && error.message
+          ? error.message
+          : orders("feedback.saveError"),
+      );
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleting) return;
+    if (!adminMode || user?.role !== "admin" || !token) {
+      setDeleteError(t("sessionExpired"));
+      return;
+    }
+
+    setIsDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteMaintenanceRepair(token, deleting.id);
+      setFeedback(orders("feedback.deleted"));
+      setDeleting(null);
+      if (viewing?.id === deleting.id) setViewing(null);
+      if (currentPage > 1 && visibleRepairs.length === 1) {
+        setPage(currentPage - 1);
+      }
+      setListRetry((current) => current + 1);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        router.replace("/access-denied");
+      }
+      setDeleteError(
+        error instanceof ApiClientError && error.message
+          ? error.message
+          : orders("feedback.deleteError"),
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   async function loadRepairWorkers(branchId: string) {
     const requestId = ++workerRequestId.current;
@@ -288,26 +421,13 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
     setWorkersError("");
 
     if (adminMode) {
-      if (!token) return;
-      setIsLoadingBranches(true);
-      try {
-        const nextBranches = await listBranchesFromApi(token);
-        setBranches(nextBranches);
-        const initialBranchId = nextBranches.some(
-          (branch) => branch._id === selectedBranchId,
-        )
-          ? selectedBranchId
-          : nextBranches[0]?._id ?? "";
-        setSelectedBranchId(initialBranchId);
-        if (initialBranchId) await loadRepairWorkers(initialBranchId);
-      } catch (error: unknown) {
-        if (error instanceof ApiClientError && error.status === 401) {
-          router.replace("/access-denied");
-        }
-        setWorkersError(t("optionsError"));
-      } finally {
-        setIsLoadingBranches(false);
-      }
+      const initialBranchId = branches.some(
+        (branch) => branch._id === selectedBranchId,
+      )
+        ? selectedBranchId
+        : branches[0]?._id ?? "";
+      setSelectedBranchId(initialBranchId);
+      if (initialBranchId) await loadRepairWorkers(initialBranchId);
       return;
     }
 
@@ -324,11 +444,14 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="type-page-title">{t("title")}</h1>
-          <p className="type-secondary mt-2">{t("description")}</p>
+          <p className="type-secondary mt-2">
+            {adminMode ? orders("description") : t("description")}
+          </p>
         </div>
         <Button
           type="button"
           size="lg"
+          disabled={optionsState !== "ready"}
           onClick={() => void openRepairDialog()}
         >
           {t("actions.performRepair")}
@@ -340,7 +463,7 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
           {feedback}
         </p>
       )}
-      {operationError && (
+      {operationError && !isFormOpen && (
         <p role="alert" className="text-sm text-destructive">
           {operationError}
         </p>
@@ -362,7 +485,8 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
       )}
 
       <Card className="gap-0 overflow-hidden p-0">
-        <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
+        <div className="space-y-3 border-b border-border p-4 sm:p-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="relative flex min-h-10 min-w-0 items-center">
             <Search
               aria-hidden="true"
@@ -370,12 +494,12 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
             />
             <Input
               type="search"
-              value={phoneSearch}
-              aria-label={t("filters.searchClientPhone")}
-              placeholder={t("filters.searchClientPhone")}
+              value={orderSearch}
+              aria-label={orders("search.label")}
+              placeholder={orders("search.placeholder")}
               className="ps-9"
               onChange={(event) => {
-                setPhoneSearch(event.currentTarget.value);
+                setOrderSearch(event.currentTarget.value);
                 setPage(1);
               }}
             />
@@ -390,11 +514,28 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
             }}
           >
             {spareFilterOptions.map((spare) => (
-              <option key={spare.id} value={spare.id}>
+              <option key={spare.spareId} value={spare.spareId}>
                 {spare.spareName}
               </option>
             ))}
           </FilterSelect>
+          {adminMode && (
+            <FilterSelect
+              label={orders("filters.branch")}
+              value={branchFilter}
+              allLabel={orders("filters.allBranches")}
+              onChange={(value) => {
+                setBranchFilter(value);
+                setPage(1);
+              }}
+            >
+              {branches.map((branch) => (
+                <option key={branch._id} value={branch._id}>
+                  {branch.name}
+                </option>
+              ))}
+            </FilterSelect>
+          )}
           <FilterSelect
             label={t("filters.status")}
             value={statusFilter}
@@ -410,6 +551,48 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
               </option>
             ))}
           </FilterSelect>
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {orders("filters.dateFrom")}
+            </span>
+            <Input
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              aria-label={orders("filters.dateFrom")}
+              onChange={(event) => {
+                setDateFrom(event.currentTarget.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <label className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3">
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {orders("filters.dateTo")}
+            </span>
+            <Input
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              aria-label={orders("filters.dateTo")}
+              onChange={(event) => {
+                setDateTo(event.currentTarget.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          </div>
+          {hasActiveFilters && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={clearFilters}
+              >
+                {orders("actions.clearFilters")}
+              </Button>
+            </div>
+          )}
         </div>
 
         {listState === "loading" ? (
@@ -518,6 +701,38 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
                             >
                               <Eye aria-hidden="true" />
                             </Button>
+                            {adminMode && (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={Boolean(activeOperation) || isSaving}
+                                  aria-label={orders("actions.updateNamed", {
+                                    repairNumber: repair.repairNumber,
+                                  })}
+                                  onClick={() => openEditForm(repair)}
+                                >
+                                  <Pencil aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={Boolean(activeOperation) || isDeleting}
+                                  aria-label={orders("actions.deleteNamed", {
+                                    repairNumber: repair.repairNumber,
+                                  })}
+                                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={() => {
+                                    setDeleteError("");
+                                    setDeleting(repair);
+                                  }}
+                                >
+                                  <Trash2 aria-hidden="true" />
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -560,9 +775,15 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
         ) : (
           <div className="px-6 py-12 text-center">
             <h2 className="font-medium">
-              {phoneSearchQuery ? t("noSearchResults") : t("emptyTitle")}
+              {hasActiveFilters
+                ? orders("empty.noMatchesTitle")
+                : t("emptyTitle")}
             </h2>
-            {!phoneSearchQuery && (
+            {hasActiveFilters ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {orders("empty.noMatchesDescription")}
+              </p>
+            ) : (
               <p className="mt-2 text-sm text-muted-foreground">
                 {t("emptyDescription")}
               </p>
@@ -573,11 +794,9 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
 
       <MaintenanceRepairOperationDialog
         open={isRepairDialogOpen}
-        isLoadingOptions={optionsState === "loading" || isLoadingBranches || isLoadingWorkers}
+        isLoadingOptions={optionsState === "loading" || isLoadingWorkers}
         optionsError={workersError || optionsError}
-        spares={adminMode && selectedBranchId
-          ? spares.filter((spare) => spare.branchId === selectedBranchId)
-          : spares}
+        branchId={adminMode ? selectedBranchId : user?.branchId ?? ""}
         workers={workers}
         branches={branches}
         selectedBranchId={selectedBranchId}
@@ -602,7 +821,7 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
         order={viewing}
         isLoading={isLoadingDetails}
         errorMessage={detailsError}
-        canManage={false}
+        canManage={adminMode}
         onOpenChange={(open) => {
           if (!open) {
             detailRequestId.current += 1;
@@ -610,8 +829,37 @@ export function MaintenanceCashierDashboard({ adminMode = false }: { adminMode?:
             setViewing(null);
           }
         }}
-        onEdit={() => {}}
-        onDelete={() => {}}
+        onEdit={openEditForm}
+        onDelete={(order) => {
+          detailRequestId.current += 1;
+          setViewing(null);
+          setDeleteError("");
+          setDeleting(order);
+        }}
+      />
+      <MaintenanceOrderFormSheet
+        key={formSession}
+        open={isFormOpen}
+        order={editorOrder}
+        spares={[]}
+        branches={branches}
+        isLoadingOptions={optionsState === "loading"}
+        isSaving={isSaving}
+        submitError={isFormOpen ? operationError : ""}
+        onOpenChange={(open) => {
+          setIsFormOpen(open);
+          if (!open) setEditorOrder(null);
+        }}
+        onSubmit={handleSave}
+      />
+      <DeleteMaintenanceOrderSheet
+        order={deleting}
+        errorMessage={deleteError}
+        isDeleting={isDeleting}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setDeleting(null);
+        }}
+        onConfirm={handleDelete}
       />
     </div>
   );
@@ -661,4 +909,9 @@ function Column({
       {children}
     </th>
   );
+}
+
+function toDateBoundary(date: string, endOfDay: boolean): string {
+  const time = endOfDay ? "T23:59:59.999" : "T00:00:00.000";
+  return new Date(`${date}${time}`).toISOString();
 }

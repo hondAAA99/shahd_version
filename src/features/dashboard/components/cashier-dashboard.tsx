@@ -4,8 +4,8 @@ import {
   Banknote,
   CalendarDays,
   ChartNoAxesCombined,
+  Clock3,
   MapPin,
-  Plus,
   ReceiptText,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -79,11 +79,11 @@ const initialReceiptFilters: CashierReceiptFilters = {
   paymentMethod: "",
   employeeId: "",
 };
-const SHOW_CASHIER_SUMMARY_CARDS = false;
 const receiptPageSize = 10;
 
 export function CashierDashboard({ locale }: CashierDashboardProps) {
   const t = useTranslations("cashierDashboard");
+  const salesManagement = useTranslations("salesManagement");
   const sales = useTranslations("saleWorkflow");
   const router = useRouter();
   const { token, user, isLoading: authLoading } = useAuth();
@@ -91,6 +91,7 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
   const [dateLabel, setDateLabel] = useState<string | null>(null);
   const [activeSalesSection, setActiveSalesSection] =
     useState<CashierSalesSection>("receipts");
+  const [createDeferredSaleOpen, setCreateDeferredSaleOpen] = useState(false);
   const [data, setData] = useState<CashierDashboardData | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [retryCount, setRetryCount] = useState(0);
@@ -508,37 +509,68 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
           </p>
         )}
 
-      {SHOW_CASHIER_SUMMARY_CARDS && (
-        <section
-          aria-label={t("kpis.sectionLabel")}
-          className="grid grid-cols-4 gap-4"
-        >
-          <DashboardKpiCard
-            title={t("kpis.sales")}
-            value={formatCurrency(data.totalSales, locale)}
-            icon={Banknote}
-            locale={locale}
-          />
-          <DashboardKpiCard
-            title={t("kpis.receipts")}
-            value={formatNumber(data.receiptCount, locale)}
-            icon={ReceiptText}
-            locale={locale}
-          />
-          <DashboardKpiCard
-            title={t("kpis.completedSales")}
-            value={formatNumber(data.completedSales, locale)}
-            icon={ChartNoAxesCombined}
-            locale={locale}
-          />
-          <DashboardKpiCard
-            title={t("kpis.averageReceipt")}
-            value={formatCurrency(data.averageReceipt, locale)}
-            icon={ReceiptText}
-            locale={locale}
-          />
-        </section>
-      )}
+      <section
+        aria-label={t("kpis.sectionLabel")}
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <DashboardKpiCard
+          title={t("kpis.sales")}
+          value={formatCurrency(data.totalSales, locale)}
+          icon={Banknote}
+          locale={locale}
+        />
+        <DashboardKpiCard
+          title={t("kpis.receipts")}
+          value={formatNumber(data.receiptCount, locale)}
+          icon={ReceiptText}
+          locale={locale}
+        />
+        <DashboardKpiCard
+          title={t("kpis.completedSales")}
+          value={formatNumber(data.completedSales, locale)}
+          icon={ChartNoAxesCombined}
+          locale={locale}
+        />
+        <DashboardKpiCard
+          title={t("kpis.averageReceipt")}
+          value={formatCurrency(data.averageReceipt, locale)}
+          icon={ReceiptText}
+          locale={locale}
+        />
+      </section>
+
+      <section aria-label={salesManagement("actions.label")}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-24 w-full flex-col gap-2 text-base"
+            disabled={authLoading || !token}
+            onClick={() => {
+              setCreateDeferredSaleOpen(false);
+              setActiveSalesSection("receipts");
+              setCreateSaleOpen(true);
+            }}
+          >
+            <Banknote aria-hidden="true" className="size-5" />
+            {salesManagement("actions.cashed")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-24 w-full flex-col gap-2 text-base"
+            disabled={authLoading || !token}
+            onClick={() => {
+              setCreateSaleOpen(false);
+              setActiveSalesSection("deferred");
+              setCreateDeferredSaleOpen(true);
+            }}
+          >
+            <Clock3 aria-hidden="true" className="size-5" />
+            {salesManagement("actions.deferred")}
+          </Button>
+        </div>
+      </section>
 
       <section className="space-y-3">
         <div
@@ -557,7 +589,11 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
               variant={activeSalesSection === section ? "default" : "ghost"}
               className="rounded-b-none"
               onClick={() => {
-                if (section === "deferred") setCreateSaleOpen(false);
+                if (section === "deferred") {
+                  setCreateSaleOpen(false);
+                } else {
+                  setCreateDeferredSaleOpen(false);
+                }
                 setActiveSalesSection(section);
               }}
             >
@@ -572,16 +608,6 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
             aria-labelledby="cashier-sales-tab-receipts"
             className="space-y-3"
           >
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                size="lg"
-                onClick={() => setCreateSaleOpen(true)}
-              >
-                <Plus aria-hidden="true" />
-                {t("actions.createSale")}
-              </Button>
-            </div>
             {printError && (
               <p role="alert" className="text-sm text-destructive">
                 {printError}
@@ -639,7 +665,11 @@ export function CashierDashboard({ locale }: CashierDashboardProps) {
             role="tabpanel"
             aria-labelledby="cashier-sales-tab-deferred"
           >
-            <DeferredSalesSection />
+            <DeferredSalesSection
+              createSaleOpen={createDeferredSaleOpen}
+              onCreateSaleOpenChange={setCreateDeferredSaleOpen}
+              showCreateSaleButton={false}
+            />
           </section>
         )}
       </section>

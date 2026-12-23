@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,13 +13,18 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import type { ProductType } from "@/features/product-types/types/product-type";
+import type {
+  ProductSubType,
+  ProductType,
+} from "@/features/product-types/types/product-type";
 import type { ProductDetail, ProductFormValues } from "../types/product";
 
 type ProductFormSheetProps = {
   open: boolean;
   product: ProductDetail | null;
+  productSubTypes: ProductSubType[];
   productTypes: ProductType[];
+  onLoadProductTypes: (subTypeId: string) => Promise<ProductType[]>;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: ProductFormValues) => void;
 };
@@ -27,7 +32,9 @@ type ProductFormSheetProps = {
 export function ProductFormSheet({
   open,
   product,
+  productSubTypes,
   productTypes,
+  onLoadProductTypes,
   onOpenChange,
   onSubmit,
 }: ProductFormSheetProps) {
@@ -35,8 +42,68 @@ export function ProductFormSheet({
   const locale = useLocale();
   const [productName, setProductName] = useState(product?.productName ?? "");
   const [productType, setProductType] = useState(product?.productType?._id ?? "");
+  const [productSubType, setProductSubType] = useState("");
+  const [loadedProductTypes, setLoadedProductTypes] = useState<{
+    subTypeId: string;
+    items: ProductType[];
+  } | null>(null);
+  const [isLoadingNestedTypes, setIsLoadingNestedTypes] = useState(false);
+  const [nestedTypeLoadError, setNestedTypeLoadError] = useState(false);
   const [serialNumber, setSerialNumber] = useState(product?.serialNumber ?? "");
   const [error, setError] = useState("");
+  const typeLoadRequestId = useRef(0);
+
+  const originalProductType = productTypes.find(
+    (item) => item._id === product?.productType?._id,
+  );
+  const originalSubTypeId =
+    typeof originalProductType?.sub === "string"
+      ? originalProductType.sub
+      : originalProductType?.sub?._id ?? "";
+  const selectedSubType =
+    productSubType ||
+    (productType === product?.productType?._id ? originalSubTypeId : "");
+  const nestedProductTypes =
+    loadedProductTypes?.subTypeId === selectedSubType
+      ? loadedProductTypes.items
+      : productSubType === "" &&
+          productType === product?.productType?._id
+        ? productTypes.filter((item) => {
+            const subTypeId =
+              typeof item.sub === "string" ? item.sub : item.sub?._id;
+            return subTypeId === selectedSubType;
+          })
+        : [];
+
+  async function handleSubTypeChange(subTypeId: string) {
+    const requestId = ++typeLoadRequestId.current;
+    setProductSubType(subTypeId);
+    setProductType("");
+    setLoadedProductTypes(null);
+    setNestedTypeLoadError(false);
+    setError("");
+
+    if (!subTypeId) {
+      setIsLoadingNestedTypes(false);
+      return;
+    }
+
+    setIsLoadingNestedTypes(true);
+    try {
+      const items = await onLoadProductTypes(subTypeId);
+      if (requestId === typeLoadRequestId.current) {
+        setLoadedProductTypes({ subTypeId, items });
+      }
+    } catch {
+      if (requestId === typeLoadRequestId.current) {
+        setNestedTypeLoadError(true);
+      }
+    } finally {
+      if (requestId === typeLoadRequestId.current) {
+        setIsLoadingNestedTypes(false);
+      }
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,7 +120,10 @@ export function ProductFormSheet({
       return;
     }
 
-    if (!productType || !productTypes.some((item) => item._id === productType)) {
+    if (
+      !selectedSubType ||
+      !nestedProductTypes.some((item) => item._id === productType)
+    ) {
       setError(t("form.validation.typeRequired"));
       return;
     }
@@ -123,13 +193,39 @@ export function ProductFormSheet({
               />
             </div>
             <div className="space-y-2">
+              <label
+                htmlFor="product-sub-type"
+                className="text-sm font-medium"
+              >
+                {t("form.subTypeLabel")}
+              </label>
+              <select
+                id="product-sub-type"
+                value={selectedSubType}
+                onChange={(event) =>
+                  void handleSubTypeChange(event.currentTarget.value)
+                }
+                aria-invalid={Boolean(error)}
+                aria-required="true"
+                className="min-h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive"
+              >
+                <option value="">{t("form.subTypePlaceholder")}</option>
+                {productSubTypes.map((item) => (
+                  <option key={item._id} value={item._id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
               <label htmlFor="product-type" className="text-sm font-medium">
-                {t("form.typeLabel")}
+                {t("form.nestedTypeLabel")}
               </label>
               <select
                 id="product-type"
                 name="productType"
                 value={productType}
+                disabled={!selectedSubType || isLoadingNestedTypes}
                 onChange={(event) => {
                   setProductType(event.currentTarget.value);
                   if (error) setError("");
@@ -138,15 +234,25 @@ export function ProductFormSheet({
                 aria-required="true"
                 className="min-h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 aria-invalid:border-destructive"
               >
-                <option value="" disabled>
-                  {t("form.typePlaceholder")}
+                <option value="">
+                  {t("form.nestedTypePlaceholder")}
                 </option>
-                {productTypes.map((item) => (
+                {nestedProductTypes.map((item) => (
                   <option key={item._id} value={item._id}>
                     {item.name}
                   </option>
                 ))}
               </select>
+              {isLoadingNestedTypes && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t("form.loadingNestedTypes")}
+                </p>
+              )}
+              {nestedTypeLoadError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("form.nestedTypeLoadError")}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <label htmlFor="product-serial-number" className="text-sm font-medium">

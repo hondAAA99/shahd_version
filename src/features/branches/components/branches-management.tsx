@@ -22,8 +22,6 @@ import { BranchDetailsSheet } from "./branch-details-sheet";
 import { BranchFormSheet } from "./branch-form-sheet";
 import { BranchesTable } from "./branches-table";
 import { DeleteBranchSheet } from "./delete-branch-sheet";
-import { BranchSparesManagement } from "@/features/maintenance/components/branch-spares-management";
-import { MaintenanceSpareTransferHistory } from "@/features/maintenance/components/maintenance-spare-transfer-history";
 import { SalesEntityStatisticsPanel } from "@/features/dashboard/components/sales-statistics-panel";
 
 type LoadState = "loading" | "ready" | "error";
@@ -31,14 +29,8 @@ const branchManagementSections = [
   "branches",
   "salesStatistics",
   "inventory",
-  "branchSpares",
 ] as const;
 type BranchManagementSection = (typeof branchManagementSections)[number];
-const branchSpareSections = [
-  "branchSparesList",
-  "branchSpareTransfers",
-] as const;
-type BranchSpareSection = (typeof branchSpareSections)[number];
 
 export function BranchesManagement() {
   const t = useTranslations("branchManagement");
@@ -48,8 +40,6 @@ export function BranchesManagement() {
   const canManage = user?.role === "admin";
   const [section, setSection] =
     useState<BranchManagementSection>("branches");
-  const [branchSpareSection, setBranchSpareSection] =
-    useState<BranchSpareSection>("branchSparesList");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [retryCount, setRetryCount] = useState(0);
@@ -378,89 +368,6 @@ export function BranchesManagement() {
       >
         {section === "inventory" && <BranchInventoryManagement hideSectionNavigation />}
       </div>
-      <div
-        id="branches-panel-branchSpares"
-        role="tabpanel"
-        aria-labelledby="branches-tab-branchSpares"
-        hidden={section !== "branchSpares"}
-      >
-        {section === "branchSpares" && (
-          <>
-            <nav
-              role="tablist"
-              aria-label={t("sections.branchSpareSectionsLabel")}
-              className="flex gap-1 overflow-x-auto border-b border-border"
-            >
-              {branchSpareSections.map((item, index) => (
-                <button
-                  key={item}
-                  id={`branch-spares-tab-${item}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={branchSpareSection === item}
-                  aria-controls={`branch-spares-panel-${item}`}
-                  onClick={() => setBranchSpareSection(item)}
-                  onKeyDown={(event) => {
-                    const nextKey =
-                      locale === "ar" ? "ArrowLeft" : "ArrowRight";
-                    const previousKey =
-                      locale === "ar" ? "ArrowRight" : "ArrowLeft";
-                    const nextIndex =
-                      event.key === nextKey
-                        ? (index + 1) % branchSpareSections.length
-                        : event.key === previousKey
-                          ? (index - 1 + branchSpareSections.length) %
-                            branchSpareSections.length
-                          : event.key === "Home"
-                            ? 0
-                            : event.key === "End"
-                              ? branchSpareSections.length - 1
-                              : null;
-
-                    if (nextIndex !== null) {
-                      event.preventDefault();
-                      setBranchSpareSection(branchSpareSections[nextIndex]);
-                      event.currentTarget.parentElement
-                        ?.querySelectorAll<HTMLButtonElement>(
-                          '[role="tab"]',
-                        )[nextIndex]
-                        ?.focus();
-                    }
-                  }}
-                  className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
-                    branchSpareSection === item
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {t(`sections.${item}`)}
-                </button>
-              ))}
-            </nav>
-            <div
-              id="branch-spares-panel-branchSparesList"
-              role="tabpanel"
-              aria-labelledby="branch-spares-tab-branchSparesList"
-              hidden={branchSpareSection !== "branchSparesList"}
-            >
-              {branchSpareSection === "branchSparesList" && (
-                <BranchSparesManagement />
-              )}
-            </div>
-            <div
-              id="branch-spares-panel-branchSpareTransfers"
-              role="tabpanel"
-              aria-labelledby="branch-spares-tab-branchSpareTransfers"
-              hidden={branchSpareSection !== "branchSpareTransfers"}
-            >
-              {branchSpareSection === "branchSpareTransfers" && (
-                <MaintenanceSpareTransferHistory kind="branch" />
-              )}
-            </div>
-          </>
-        )}
-      </div>
-
       {canManage && (
         <BranchFormSheet
           key={`${editorOpen}:${editingBranch?._id ?? "new"}`}

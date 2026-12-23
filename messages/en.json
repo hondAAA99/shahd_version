@@ -87,7 +87,7 @@
       },
       "cashierDashboard": {
         "label": "Cashier dashboard",
-        "description": "Review today's sales and receipts for your assigned branch."
+        "description": "Review today'  sales and receipts for your assigned branch."
       },
       "productTypes": {
         "label": "Product types",
@@ -159,7 +159,7 @@
       },
       "maintenanceCashierDashboard": {
         "label": "Maintenance orders",
-        "description": "Review your branch's maintenance orders and start a repair."
+        "description": "Review your branch'  maintenance orders and start a repair."
       }
     }
   },
@@ -194,12 +194,6 @@
   "maintenanceSpares": {
     "title": "Spares list",
     "description": "Manage spare parts and their prices.",
-    "tabs": {
-      "label": "Maintenance management sections",
-      "orders": "Maintenance orders",
-      "cashier": "Repair dashboard",
-      "spares": "Spares"
-    },
     "actions": {
       "createSpare": "Create spare",
       "edit": "Edit",
@@ -456,6 +450,7 @@
     "operationSuccess": "Repair status updated.",
     "operationError": "The repair operation could not be completed.",
     "repairAdded": "Repair {repairNumber} has been added.",
+    "repairUpdated": "Repair updated successfully.",
     "clientDetailsTitle": "Client data",
     "clientDataComplete": "The client already has complete data.",
     "clientDataIncomplete": "The client name is missing. Add the name to complete the client record.",
@@ -464,11 +459,15 @@
     "dialogDescription": "Enter the repair details, then confirm the operation.",
     "optionsLoading": "Loading branch spares and maintenance workers…",
     "selectBranch": "Select a branch",
-    "selectSpare": "Select a spare",
+    "selectBranchProduct": "Select a branch product",
+    "branchProductsLoading": "Loading branch products…",
+    "branchProductsLoadError": "Branch products could not be loaded.",
+    "branchProductsUnavailable": "No products are available at this branch.",
+    "productPriceLoading": "Loading product selling price…",
+    "productPriceNotFound": "No inventory stock or selling price is available for this product.",
+    "productPriceLoadError": "The product selling price could not be loaded.",
     "selectWorker": "Select a worker",
-    "sparesUnavailable": "No spare options are available.",
     "workersUnavailable": "No maintenance workers are available for this branch.",
-    "spareCost": "Spare cost from branch stock: {cost}",
     "repairCreateError": "The repair could not be created.",
     "clientCreateError": "The client name could not be saved.",
     "sessionExpired": "Your session has expired or is not authorized. Sign in again.",
@@ -494,8 +493,8 @@
     },
     "fields": {
       "branch": "Branch",
-      "cost": "Spare cost",
-      "spareName": "Spare name",
+      "sellingPrice": "Product selling price",
+      "productName": "Product name",
       "workerCost": "Worker cost",
       "workerName": "Worker name",
       "clientName": "Client name",
@@ -505,11 +504,11 @@
     },
     "successTitle": "Repair added successfully",
     "validation": {
-      "selectOptions": "Select an available spare and worker.",
+      "selectOptions": "Select an available branch product and worker.",
       "invalidWorkerCost": "Enter a valid worker cost of zero or more.",
-      "sparePriceUnavailable": "The selected spare's price is unavailable.",
-      "clientNameRequired": "Enter the client's name.",
-      "requiredFields": "Enter the client's phone number and phone name."
+      "productPriceUnavailable": "The selected product'  selling price is unavailable.",
+      "clientNameRequired": "Enter the client'  name.",
+      "requiredFields": "Enter the client'  phone number and phone name."
     }
   },
   "maintenanceTransferHistory": {
@@ -550,7 +549,7 @@
     },
     "resultsCount": "{count, plural, one {{count, number, western} transfer} other {{count, number, western} transfers}}",
     "actions": {
-      "view": "View details",
+      "view": "  ",
       "edit": "Update record",
       "delete": "Delete record",
       "save": "Save changes",
@@ -882,7 +881,7 @@
     },
     "clientCreate": {
       "title": "Create client",
-      "description": "Enter the client's name and phone number."
+      "description": "Enter the client'  name and phone number."
     },
     "clientEdit": {
       "title": "Update client",
@@ -890,7 +889,7 @@
     },
     "clientDetails": {
       "title": "Client details",
-      "description": "Review the client's details and receipts.",
+      "description": "Review the client'  details and receipts.",
       "receiptsTitle": "Client receipts",
       "loading": "Loading client receipts…",
       "loadError": "Client receipts could not be loaded.",
@@ -910,7 +909,7 @@
       "mutationsUnavailable": "Deferred-client updates are not available.",
       "clientCreate": {
         "title": "Create deferred client",
-        "description": "Enter the client's name and phone number to open a deferred account."
+        "description": "Enter the client'  name and phone number to open a deferred account."
       },
       "search": {
         "phoneNumber": "Search by client phone number"
@@ -930,7 +929,7 @@
       },
       "details": {
         "title": "Deferred client details",
-        "description": "Review the client's details, deferred amount, and receipts.",
+        "description": "Review the client'  details, deferred amount, and receipts.",
         "clientData": "Client name",
         "deferredAmount": "Deferred amount",
         "receiptsTitle": "Deferred receipts",
@@ -1010,7 +1009,7 @@
         "confirm": "Confirm client"
       },
       "states": {
-        "found": "This client's name is already registered.",
+        "found": "This client'  name is already registered.",
         "missing": "No client name is registered for this phone number. Enter a name to create the client.",
         "created": "Client created successfully."
       },
@@ -1024,8 +1023,8 @@
       },
       "errors": {
         "sessionExpired": "Your session has expired or is not authorized. Sign in again.",
-        "phoneRequired": "Enter the client's phone number.",
-        "nameRequired": "Enter the client's name.",
+        "phoneRequired": "Enter the client'  phone number.",
+        "nameRequired": "Enter the client'  name.",
         "lookupFailed": "Client details could not be checked.",
         "createFailed": "Client could not be created."
       }
@@ -1054,8 +1053,8 @@
       "creatingClient": "Creating client…",
       "createDeferredClient": "Create deferred client",
       "creatingDeferredClient": "Creating deferred client…",
-      "view": "View details",
-      "viewNamed": "View details for {name}",
+      "view": "  ",
+      "viewNamed": "   for {name}",
       "viewClientNamed": "View client {name}",
       "update": "Update",
       "updateNamed": "Update deferred record for {name}",
@@ -1243,7 +1242,7 @@
       "entity": "Name"
     },
     "comparisonDescription": "Compares all active and inactive records, including those with no completed sales in this date range.",
-    "legacyCostsWarning": "{count} historical line(s) have no cost snapshot; their costs were not backfilled and their profit is excluded.",
+    "legacyCostsWarning": "{count} historical line( ) have no cost snapshot; their costs were not backfilled and their profit is excluded.",
     "states": {
       "loading": "Loading sales statistics…",
       "loadError": "Sales statistics could not be loaded. Try again.",
@@ -1259,9 +1258,9 @@
   },
   "cashierDashboard": {
     "title": "Cashier Dashboard",
-    "todayLabel": "Today's date",
+    "todayLabel": "Today'  date",
     "welcome": "Welcome, {name}",
-    "overviewDescription": "Today's activity for {branch}.",
+    "overviewDescription": "Today'  activity for {branch}.",
     "sections": {
       "label": "Cashier sales sections",
       "receipts": "Receipts",
@@ -1273,9 +1272,9 @@
       "retry": "Retry"
     },
     "kpis": {
-      "sectionLabel": "Today's cashier performance",
-      "sales": "Today's total sales",
-      "receipts": "Today's receipts",
+      "sectionLabel": "Today'  cashier performance",
+      "sales": "Today'  total sales",
+      "receipts": "Today'  receipts",
       "completedSales": "Completed sales",
       "averageReceipt": "Average completed receipt"
     },
@@ -1305,7 +1304,7 @@
       "salesman": "Salesman",
       "employee": "Employee",
       "actions": "Actions",
-      "view": "View details",
+      "view": "  ",
       "viewNamed": "View receipt {reference}",
       "print": "Print receipt",
       "printNamed": "Print receipt {reference}",
@@ -1477,7 +1476,7 @@
     "clientLookup": {
       "checking": "Checking this phone number…",
       "found": "Client found: {name}",
-      "missing": "No saved client name was found for this number. Enter the client's name to continue.",
+      "missing": "No saved client name was found for this number. Enter the client'  name to continue.",
       "lookupError": "The client phone number could not be checked.",
       "retry": "Retry check"
     },
@@ -1529,8 +1528,8 @@
       "employeeUnavailable": "Your authenticated administrator or cashier session is unavailable.",
       "salesmanRequired": "Select the responsible employee.",
       "salesmanUnavailable": "The selected salesman is no longer available. Reload the list.",
-      "clientPhoneRequired": "Enter the client's phone number.",
-      "clientNameRequired": "Enter the client's name.",
+      "clientPhoneRequired": "Enter the client'  phone number.",
+      "clientNameRequired": "Enter the client'  name.",
       "clientLookupPending": "Wait for the client phone check to finish before continuing.",
       "branchRequired": "Select a branch for this sale.",
       "productRequired": "Select a product.",
@@ -1587,8 +1586,8 @@
         "payNamed": "pay for receipt {reference}",
         "payCashier": "Pay",
         "payCashierNamed": "Pay receipt {reference}",
-        "view": "View details",
-        "viewNamed": "View details for receipt {reference}",
+        "view": "  ",
+        "viewNamed": "   for receipt {reference}",
         "cancel": "Cancel",
         "retry": "Retry"
       },
@@ -1897,7 +1896,7 @@
         "netProfit": "Net profit",
         "netProfitMargin": "Net profit margin",
         "marginUnavailable": "Not available",
-        "missingCosts": "{count} sale line(s) have no stored sale-time cost; COGS and net profit may be understated."
+        "missingCosts": "{count} sale line( ) have no stored sale-time cost; COGS and net profit may be understated."
       },
       "overTime": {
         "title": "Expenses over time",
@@ -1922,7 +1921,7 @@
         "saveChanges": "Save changes",
         "cancel": "Cancel",
         "close": "Close",
-        "view": "View details",
+        "view": "  ",
         "edit": "Update",
         "delete": "Delete",
         "pay": "Pay",
@@ -2006,7 +2005,11 @@
     "workflow": {
       "title": "Add wallet",
       "description": "Choose a wallet type, then enter the new wallet details.",
-      "steps": { "label": "Wallet creation steps", "type": "Wallet type", "wallet": "Wallet details" },
+      "steps": {
+        "label": "Wallet creation steps",
+        "type": "Wallet type",
+        "wallet": "Wallet details"
+      },
       "typeLabel": "Wallet type",
       "selectType": "Select an existing wallet type",
       "createTypeOption": "Create a new wallet type",
@@ -2234,16 +2237,19 @@
     }
   },
   "productTypes": {
-    "title": "Product types",
-    "description": "Organize products into clear, reusable types.",
+    "title": "Product subtypes",
+    "description": "Organize product types into reusable categories.",
     "actions": {
-      "add": "Add product type",
+      "add": "Add product subtype",
+      "detailsNamed": "View product types in {name}",
       "edit": "Edit",
       "delete": "Delete",
       "editNamed": "Edit {name}",
       "deleteNamed": "Delete {name}",
       "close": "Close",
       "cancel": "Cancel",
+      "backTo": "Back to {name}",
+      "nestedTypesNamed": "Manage nested types in {name}",
       "create": "Create product type",
       "saveChanges": "Save changes"
     },
@@ -2251,7 +2257,7 @@
       "label": "Search product types",
       "placeholder": "Search by name"
     },
-    "resultsCount": "{count, plural, one {{count, number, western} product type} other {{count, number, western} product types}}",
+    "resultsCount": "{count, plural, one {{count, number, western} product subtype} other {{count, number, western} product subtypes}}",
     "table": {
       "name": "Name",
       "id": "ID",
@@ -2259,10 +2265,10 @@
       "actions": "Actions"
     },
     "empty": {
-      "noMatchesTitle": "No matching product types",
+      "noMatchesTitle": "No matching product subtypes",
       "noMatchesDescription": "Try another search term or clear your search.",
-      "noRecordsTitle": "No product types yet",
-      "noRecordsDescription": "Create a product type to begin organizing the product catalogue."
+      "noRecordsTitle": "No product subtypes yet",
+      "noRecordsDescription": "Create a product subtype to begin organizing product types."
     },
     "form": {
       "addTitle": "Add product type",
@@ -2274,18 +2280,59 @@
         "required": "Enter a product type name."
       }
     },
+    "subTypeForm": {
+      "addTitle": "Add product subtype",
+      "editTitle": "Edit product subtype",
+      "description": "Enter a name for this product subtype.",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. Smartphones",
+      "validation": {
+        "required": "Enter a product subtype name."
+      }
+    },
+    "subTypeDelete": {
+      "title": "Delete product subtype?",
+      "description": "This will remove “{name}” from the product subtypes list."
+    },
+    "details": {
+      "title": "Product types in {name}",
+      "description": "Manage the product types associated with this subtype.",
+      "associatedTypes": "Associated product types",
+      "nestedTitle": "Nested product types in {name}",
+      "nestedDescription": "Manage the product types nested under this product type.",
+      "nestedTypes": "Nested product types"
+    },
+    "association": {
+      "add": "Add product type",
+      "addNested": "Add nested product type",
+      "emptyTitle": "No product types yet",
+      "emptyDescription": "Add a product type under this subtype.",
+      "loading": "Loading product types…",
+      "nestedEmptyTitle": "No nested product types yet",
+      "nestedEmptyDescription": "Add a product type under this product type.",
+      "nestedLoading": "Loading nested product types…",
+      "loadError": "Product types for this subtype could not be loaded.",
+      "nestedLoadError": "Nested product types could not be loaded.",
+      "created": "Product type created.",
+      "updated": "Product type updated.",
+      "deleted": "Product type deleted.",
+      "saveError": "The product type could not be saved.",
+      "deleteError": "The product type could not be deleted.",
+      "deleteTitle": "Delete product type?",
+      "deleteDescription": "This will remove “{name}” from the product types list."
+    },
     "delete": {
       "title": "Delete product type?",
       "description": "This will remove “{name}” from the product types list. This action cannot be undone."
     },
     "feedback": {
-      "loading": "Loading product types…",
-      "created": "Product type created.",
-      "updated": "Product type updated.",
-      "deleted": "Product type deleted.",
-      "loadError": "Product types could not be loaded.",
-      "saveError": "The product type could not be saved.",
-      "deleteError": "The product type could not be deleted.",
+      "loading": "Loading product subtypes…",
+      "created": "Product subtype created.",
+      "updated": "Product subtype updated.",
+      "deleted": "Product subtype deleted.",
+      "loadError": "Product subtypes could not be loaded.",
+      "saveError": "The product subtype could not be saved.",
+      "deleteError": "The product subtype could not be deleted.",
       "unauthorized": "Your session has expired. Please sign in again."
     }
   },
@@ -2295,7 +2342,8 @@
     "sections": {
       "label": "Product sections",
       "products": "Products",
-      "types": "Product types"
+      "types": "Product types",
+      "subTypes": "Product subtypes"
     },
     "actions": {
       "add": "Add Product",
@@ -2316,8 +2364,11 @@
       "placeholder": "Search by product name or serial number"
     },
     "filter": {
-      "label": "Product Type",
-      "allTypes": "All types"
+      "subTypeLabel": "Product subtype",
+      "allSubTypes": "All subtypes",
+      "nestedTypeLabel": "Nested product type",
+      "allNestedTypes": "All nested types",
+      "loadingNestedTypes": "Loading nested types…"
     },
     "resultsCount": "{count, plural, one {{count, number, western} product} other {{count, number, western} products}}",
     "table": {
@@ -2349,6 +2400,12 @@
       "namePlaceholder": "e.g. USB-C 65W Power Adapter",
       "typeLabel": "Product Type",
       "typePlaceholder": "Select a product type",
+      "subTypeLabel": "Product subtype",
+      "subTypePlaceholder": "Select a product subtype",
+      "nestedTypeLabel": "Nested product type",
+      "nestedTypePlaceholder": "Select a nested product type",
+      "loadingNestedTypes": "Loading nested product types…",
+      "nestedTypeLoadError": "Nested product types could not be loaded. Try selecting the subtype again.",
       "serialNumberLabel": "Serial Number / Barcode",
       "serialNumberPlaceholder": "Scan or enter a serial number or barcode",
       "validation": {
@@ -2383,16 +2440,15 @@
     "stockWorkflow": {
       "title": "Add product stock",
       "description": "Choose or create a product type and product, then enter stock details.",
-      "steps": {
-        "label": "Product stock steps",
-        "productType": "Product type",
-        "product": "Product",
-        "stock": "Stock details"
-      },
       "loading": "Loading product types and suppliers…",
       "productType": "Product type",
       "selectProductType": "Select a product type",
-      "addProductType": "Or add a new product type",
+      "productSubType": "Product subtype",
+      "selectProductSubType": "Select a product subtype",
+      "createProductSubTypeOption": "Create a new product subtype",
+      "productSubTypeName": "New product subtype name",
+      "loadingProductTypes": "Loading product types…",
+      "addNestedProductType": "Add a nested product type",
       "productTypeName": "Product type name",
       "createProductType": "Add type",
       "product": "Product",
@@ -2401,19 +2457,23 @@
       "productName": "Product name",
       "serialNumber": "Serial number",
       "createProduct": "Add product",
+      "stockDetails": "Stock details",
       "selectSupplier": "Select a supplier",
       "purchasePrice": "Batch purchase price",
       "sellingPrice": "Batch selling price per piece",
       "wholesalePrice": "Batch wholesale price per piece",
       "comments": "Comments",
-      "back": "Back",
-      "next": "Continue",
       "createStock": "Create stock",
       "saving": "Saving…",
+      "recentAdditions": "Recently added stocks",
+      "recentAdditionDetails": "Quantity: {quantity} · Supplier: {supplier}",
+      "recentAdditionPrices": "Purchase: {purchase} · Selling: {selling} · Wholesale: {wholesale}",
       "feedback": {
         "optionsError": "Product types and suppliers could not be loaded.",
+        "typesError": "Product types for this subtype could not be loaded.",
         "productsError": "Products for this type could not be loaded.",
         "createError": "The product or stock could not be created.",
+        "createdSubTypeUnavailable": "The new subtype was created but could not be selected. Select it from the list and add its product type.",
         "createdTypeUnavailable": "The new product type was created but could not be selected. Select it from the list and continue.",
         "createdProductUnavailable": "The new product was created but could not be selected. Select it from the list and continue.",
         "required": "Select a product and supplier.",
@@ -2432,12 +2492,13 @@
       },
       "inventorySparesTabs": {
         "spares": "Spare stock",
-        "transferHistory": "Transfer history"
+        "transferHistory": "Transfer history",
+        "catalog": "Spares list"
       },
       "tabs": {
         "stock": "Stock Management",
         "products": "Products",
-        "productTypes": "Product Types",
+        "productTypes": "Product Subtypes",
         "inventories": "Inventories",
         "inventoryStocks": "Inventory Stocks",
         "stockHistory": "Stock History",
@@ -2484,9 +2545,9 @@
         "title": "Inventory Stocks",
         "description": "Manage stock assignments across inventories.",
         "actions": {
-          "add": "Add Stock to Inventory",
+          "add": "purchase receipt  to Inventory",
           "createTransfer": "Create stock transfer",
-          "create": "Add stock",
+          "create": "purchase receipt ",
           "editNamed": "Edit inventory stock {name}",
           "deleteNamed": "Remove inventory stock {name}"
         },
@@ -2511,7 +2572,7 @@
           "noRecordsDescription": "Add a stock assignment to an inventory to get started."
         },
         "form": {
-          "addTitle": "Add Stock to Inventory",
+          "addTitle": "purchase receipt  to Inventory",
           "editTitle": "Update Inventory Stock",
           "addDescription": "Choose an inventory and assign an existing stock record to it.",
           "editDescription": "Update the quantity and status of this inventory stock assignment.",
@@ -2546,7 +2607,7 @@
       }
     },
     "actions": {
-      "add": "Add Stock",
+      "add": "purchase receipt ",
       "view": "View",
       "viewNamed": "View stock for {name}",
       "editNamed": "Edit stock for {name}",
@@ -2557,7 +2618,7 @@
       "close": "Close",
       "cancel": "Cancel",
       "retry": "Retry",
-      "create": "Add stock",
+      "create": "purchase receipt ",
       "saveChanges": "Save changes"
     },
     "search": {
@@ -2600,10 +2661,10 @@
       "noMatchesTitle": "No matching stock records",
       "noMatchesDescription": "Try another search or product, or clear your filters.",
       "noRecordsTitle": "No stock records yet",
-      "noRecordsDescription": "Add stock to a product to get started."
+      "noRecordsDescription": "purchase receipt  to a product to get started."
     },
     "form": {
-      "addTitle": "Add stock",
+      "addTitle": "purchase receipt ",
       "editTitle": "Edit stock",
       "addDescription": "Record a stock purchase and its supplier details.",
       "editDescription": "Update stock quantity or current per-piece prices.",
@@ -2661,11 +2722,16 @@
     "description": "Review previous stock entries, products, and supplier details.",
     "actions": {
       "view": "View",
-      "viewDetails": "View details",
+      "viewDetails": "  ",
       "viewNamed": "View history details for {name}",
+      "print": "Print",
+      "printNamed": "Print stock history for {name}",
       "clearFilters": "Clear filters",
       "close": "Close",
       "retry": "Retry"
+    },
+    "print": {
+      "title": "Stock history record"
     },
     "filter": {
       "product": "Product",
@@ -2717,6 +2783,7 @@
       "productsError": "Products could not be loaded for filtering.",
       "suppliersError": "Suppliers could not be loaded for filtering.",
       "detailsError": "Stock history details could not be loaded.",
+      "printPopupBlocked": "The print window was blocked. Allow pop-ups and try again.",
       "unauthorized": "Your session has expired. Please sign in again."
     }
   },
@@ -3211,7 +3278,7 @@
       "title": "Branch supplies history",
       "description": "Review supply and maintenance records by branch.",
       "actions": {
-        "view": "View details",
+        "view": "  ",
         "edit": "Update",
         "delete": "Delete",
         "clearFilters": "Clear filters",

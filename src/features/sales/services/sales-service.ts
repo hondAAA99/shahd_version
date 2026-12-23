@@ -1,19 +1,17 @@
-import { getInitialProductTypes } from "@/features/product-types/services/product-types-service";
-import {
-  getInitialProducts,
-} from "@/features/products/services/products-service";
-import { getInitialStockRecords } from "@/features/inventory/services/stock-service";
+import { getInitialProductTypes } from '@/features/product-types/services/product-types-service'
+import { getInitialProducts } from '@/features/products/services/products-service'
+import { getInitialStockRecords } from '@/features/inventory/services/stock-service'
 import {
   getEmployeeById,
   listEmployees,
   mockCurrentCashierId,
-} from "@/features/employees/services/employees-service";
-import { mockCashierReceipts } from "@/features/dashboard/data/mock-cashier-receipts";
+} from '@/features/employees/services/employees-service'
+import { mockCashierReceipts } from '@/features/dashboard/data/mock-cashier-receipts'
 import type {
   CashierReceipt,
   ReceiptSaleStatus,
-} from "@/features/dashboard/types/cashier-dashboard";
-import { initialBranchStock } from "../data/mock-branch-stock";
+} from '@/features/dashboard/types/cashier-dashboard'
+import { initialBranchStock } from '../data/mock-branch-stock'
 import type {
   SaleDraft,
   SaleProductOption,
@@ -21,79 +19,78 @@ import type {
   SaleReceiptLine,
   SaleResult,
   SaleValidationCode,
-} from "../types/sale";
+} from '../types/sale'
 
-const products = getInitialProducts(getInitialProductTypes());
-let centralStock: ReturnType<typeof getInitialStockRecords> | undefined;
-const branchStock = initialBranchStock.map((record) => ({ ...record }));
+const products = getInitialProducts(getInitialProductTypes())
+let centralStock: ReturnType<typeof getInitialStockRecords> | undefined
+const branchStock = initialBranchStock.map(record => ({ ...record }))
 const salesRecords: Array<{
-  receipt: CashierReceipt;
-  branchId: string;
-  cashierName?: string;
-}> = mockCashierReceipts.map((receipt) => ({
+  receipt: CashierReceipt
+  branchId: string
+  cashierName?: string
+}> = mockCashierReceipts.map(receipt => ({
   receipt: { ...receipt },
-  branchId: receipt.branchId ?? "",
-}));
+  branchId: receipt.branchId ?? '',
+}))
 
 export class SaleWorkflowError extends Error {
   constructor(readonly code: SaleValidationCode) {
-    super(code);
+    super(code)
   }
 }
 
 function getCairoDateKey(timestamp: string): string {
-  const date = new Date(timestamp);
+  const date = new Date(timestamp)
   if (Number.isNaN(date.getTime())) {
-    throw new Error(`Invalid mock receipt timestamp: "${timestamp}".`);
+    throw new Error(`Invalid mock receipt timestamp: "${timestamp}".`)
   }
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-  return parts;
-  return parts;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+  return parts
+  return parts
 }
 
 function timestampOnDate(timestamp: string, dateKey: string): string {
-  const time = timestamp.slice(11, 19);
-  const date = new Date(`${dateKey}T${time}Z`);
+  const time = timestamp.slice(11, 19)
+  const date = new Date(`${dateKey}T${time}Z`)
   if (Number.isNaN(date.getTime())) {
-    throw new Error(`Invalid mock receipt time or date: "${timestamp}".`);
+    throw new Error(`Invalid mock receipt time or date: "${timestamp}".`)
   }
-  const formattedDate = getCairoDateKey(date.toISOString());
+  const formattedDate = getCairoDateKey(date.toISOString())
   if (formattedDate !== dateKey) {
-    throw new Error("Mock receipt time is outside the cashier's Cairo day.");
+    throw new Error("Mock receipt time is outside the cashier'  Cairo day.")
   }
-  return date.toISOString();
+  return date.toISOString()
 }
 
 function getBranchQuantity(branchId: string, productId: string): number {
   return (
     branchStock.find(
-      (record) =>
-        record.branchId === branchId && record.productId === productId,
+      record => record.branchId === branchId && record.productId === productId,
     )?.branchQuantity ?? 0
-  );
+  )
 }
 
 function getCentralStockRecords() {
-  centralStock ??= getInitialStockRecords(products);
-  return centralStock;
+  centralStock ??= getInitialStockRecords(products)
+  return centralStock
 }
 
 function getProductOption(
   branchId: string,
   productId: string,
 ): SaleProductOption {
-  const product = products.find((item) => item._id === productId);
+  const product = products.find(item => item._id === productId)
   const stock = getCentralStockRecords().find(
-    (item) => item.product_id?._id === productId,
-  );
+    item => item.product_id?._id === productId,
+  )
 
   if (!product || !stock) {
-    throw new SaleWorkflowError("productUnavailable");
+    throw new SaleWorkflowError('productUnavailable')
   }
   return {
     product: {
@@ -102,25 +99,25 @@ function getProductOption(
     },
     availableQuantity: getBranchQuantity(branchId, productId),
     unitPrice: stock.current_selling_price_per_piece,
-  };
+  }
 }
 
 export function listSaleProducts(
   branchId: string,
   query: string,
 ): SaleProductOption[] {
-  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const normalizedQuery = query.trim().toLocaleLowerCase()
   return products
-    .filter((product) => {
-      const option = getProductOption(branchId, product._id);
+    .filter(product => {
+      const option = getProductOption(branchId, product._id)
       return (
         option.availableQuantity > 0 &&
         (!normalizedQuery ||
           product.productName.toLocaleLowerCase().includes(normalizedQuery) ||
           product.serialNumber.toLocaleLowerCase().includes(normalizedQuery))
-      );
+      )
     })
-    .map((product) => getProductOption(branchId, product._id));
+    .map(product => getProductOption(branchId, product._id))
 }
 
 export function listSaleSalesmen(branchId: string) {
@@ -128,15 +125,15 @@ export function listSaleSalesmen(branchId: string) {
     page: 1,
     limit: 100,
     branchId,
-    role: "sales-man",
-  }).data;
+    role: 'sales-man',
+  }).data
 }
 
 export function getSaleProductOption(
   branchId: string,
   productId: string,
 ): SaleProductOption {
-  return getProductOption(branchId, productId);
+  return getProductOption(branchId, productId)
 }
 
 export function getSaleLineTotal(
@@ -144,27 +141,27 @@ export function getSaleLineTotal(
   productId: string,
   quantity: number,
 ): number {
-  if (!Number.isInteger(quantity) || quantity < 1) return 0;
-  const option = getProductOption(branchId, productId);
-  return roundCurrency(option.unitPrice * quantity);
+  if (!Number.isInteger(quantity) || quantity < 1) return 0
+  const option = getProductOption(branchId, productId)
+  return roundCurrency(option.unitPrice * quantity)
 }
 
 function getNextReceiptReference(dateKey: string): string {
-  const prefix = `RCP-${dateKey.replaceAll("-", "")}-`;
+  const prefix = `RCP-${dateKey.replaceAll('-', '')}-`
   const nextNumber =
     salesRecords.reduce((maximum, record) => {
-      if (!record.receipt.referenceNumber.startsWith(prefix)) return maximum;
+      if (!record.receipt.referenceNumber.startsWith(prefix)) return maximum
       const suffix = Number.parseInt(
         record.receipt.referenceNumber.slice(prefix.length),
         10,
-      );
-      return Number.isNaN(suffix) ? maximum : Math.max(maximum, suffix);
-    }, 0) + 1;
-  return `${prefix}${nextNumber.toString().padStart(3, "0")}`;
+      )
+      return Number.isNaN(suffix) ? maximum : Math.max(maximum, suffix)
+    }, 0) + 1
+  return `${prefix}${nextNumber.toString().padStart(3, '0')}`
 }
 
 function roundCurrency(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
 export function calculateSaleQuote(
@@ -173,41 +170,38 @@ export function calculateSaleQuote(
   draft: SaleDraft,
 ): SaleQuote {
   if (!draft.salesmanId) {
-    throw new SaleWorkflowError("salesmanRequired");
+    throw new SaleWorkflowError('salesmanRequired')
   }
 
-  const salesman = getEmployeeById(draft.salesmanId);
+  const salesman = getEmployeeById(draft.salesmanId)
   if (
     !salesman ||
-    salesman.role !== "sales-man" ||
+    salesman.role !== 'sales-man' ||
     salesman.branchId !== branchId
   ) {
-    throw new SaleWorkflowError("salesmanUnavailable");
+    throw new SaleWorkflowError('salesmanUnavailable')
   }
   if (draft.items.length === 0) {
-    throw new SaleWorkflowError("itemsRequired");
+    throw new SaleWorkflowError('itemsRequired')
   }
-  if (
-    !Number.isFinite(draft.discount) ||
-    draft.discount < 0
-  ) {
-    throw new SaleWorkflowError("discountInvalid");
+  if (!Number.isFinite(draft.discount) || draft.discount < 0) {
+    throw new SaleWorkflowError('discountInvalid')
   }
-  const seenProducts = new Set<string>();
-  const items: SaleReceiptLine[] = draft.items.map((item) => {
+  const seenProducts = new Set<string>()
+  const items: SaleReceiptLine[] = draft.items.map(item => {
     if (seenProducts.has(item.productId)) {
-      throw new SaleWorkflowError("duplicateProduct");
+      throw new SaleWorkflowError('duplicateProduct')
     }
-    seenProducts.add(item.productId);
+    seenProducts.add(item.productId)
     if (!Number.isInteger(item.quantity) || item.quantity < 1) {
-      throw new SaleWorkflowError("quantityInvalid");
+      throw new SaleWorkflowError('quantityInvalid')
     }
-    const option = getProductOption(branchId, item.productId);
+    const option = getProductOption(branchId, item.productId)
     if (item.quantity > option.availableQuantity) {
-      throw new SaleWorkflowError("stockUnavailable");
+      throw new SaleWorkflowError('stockUnavailable')
     }
     if (!Number.isFinite(option.unitPrice) || option.unitPrice <= 0) {
-      throw new SaleWorkflowError("productUnavailable");
+      throw new SaleWorkflowError('productUnavailable')
     }
     return {
       productId: option.product._id,
@@ -217,14 +211,14 @@ export function calculateSaleQuote(
       quantity: item.quantity,
       unitPrice: option.unitPrice,
       lineTotal: roundCurrency(option.unitPrice * item.quantity),
-    };
-  });
+    }
+  })
   const subtotal = roundCurrency(
     items.reduce((sum, item) => sum + item.lineTotal, 0),
-  );
-  const discount = roundCurrency(draft.discount);
+  )
+  const discount = roundCurrency(draft.discount)
   if (discount > subtotal) {
-    throw new SaleWorkflowError("discountTooHigh");
+    throw new SaleWorkflowError('discountTooHigh')
   }
 
   return {
@@ -236,13 +230,13 @@ export function calculateSaleQuote(
     discount,
     total: roundCurrency(subtotal - discount),
     paymentMethod: draft.paymentMethod,
-  };
+  }
 }
 
 function assertStockAvailable(branchId: string, quote: SaleQuote): void {
   for (const item of quote.items) {
     if (item.quantity > getBranchQuantity(branchId, item.productId)) {
-      throw new SaleWorkflowError("stockUnavailable");
+      throw new SaleWorkflowError('stockUnavailable')
     }
   }
 }
@@ -251,15 +245,15 @@ export function submitSale(
   branchId: string,
   dateKey: string,
   draft: SaleDraft,
-  status: Extract<ReceiptSaleStatus, "completed" | "rejected">,
+  status: Extract<ReceiptSaleStatus, 'completed' | 'rejected'>,
   timestamp = new Date().toISOString(),
 ): SaleResult {
-  const quote = calculateSaleQuote(branchId, dateKey, draft);
-  const paymentMethod = draft.paymentMethod;
+  const quote = calculateSaleQuote(branchId, dateKey, draft)
+  const paymentMethod = draft.paymentMethod
   if (!paymentMethod) {
-    throw new SaleWorkflowError("paymentRequired");
+    throw new SaleWorkflowError('paymentRequired')
   }
-  assertStockAvailable(branchId, quote);
+  assertStockAvailable(branchId, quote)
 
   const receipt: CashierReceipt = {
     _id: quote.receiptReference,
@@ -271,33 +265,35 @@ export function submitSale(
     salesmanName: quote.salesmanName,
     subtotal: quote.subtotal,
     discount: quote.discount,
-    items: quote.items.map((item) => ({ ...item })),
-  };
+    items: quote.items.map(item => ({ ...item })),
+  }
 
-  if (status === "completed") {
+  if (status === 'completed') {
     for (const item of quote.items) {
       const stockRecord = branchStock.find(
-        (record) =>
+        record =>
           record.branchId === branchId && record.productId === item.productId,
-      );
+      )
       if (!stockRecord) {
-        throw new Error(`Branch stock for "${item.productName}" is unavailable.`);
+        throw new Error(
+          `Branch stock for "${item.productName}" is unavailable.`,
+        )
       }
-      stockRecord.branchQuantity -= item.quantity;
+      stockRecord.branchQuantity -= item.quantity
     }
   }
 
-  const cashier = getEmployeeById(mockCurrentCashierId);
+  const cashier = getEmployeeById(mockCurrentCashierId)
   salesRecords.unshift({
     receipt,
     branchId,
     cashierName: cashier?.name,
-  });
+  })
   return {
-    receipt: { ...receipt, items: receipt.items?.map((item) => ({ ...item })) },
+    receipt: { ...receipt, items: receipt.items?.map(item => ({ ...item })) },
     quote,
     status,
-  };
+  }
 }
 
 export function listCashierReceipts(
@@ -305,23 +301,23 @@ export function listCashierReceipts(
   dateKey: string,
 ): CashierReceipt[] {
   return salesRecords
-    .filter((record) => record.branchId === branchId)
+    .filter(record => record.branchId === branchId)
     .map(({ receipt }) => {
       const seedReceipt = mockCashierReceipts.find(
-        (seed) => seed._id === receipt._id,
-      );
+        seed => seed._id === receipt._id,
+      )
       return {
         ...receipt,
         timestamp: seedReceipt
           ? timestampOnDate(receipt.timestamp, dateKey)
           : receipt.timestamp,
-      };
+      }
     })
     .filter((receipt): receipt is CashierReceipt => Boolean(receipt))
-    .filter((receipt) => getCairoDateKey(receipt.timestamp) === dateKey)
-    .map((receipt) => ({
+    .filter(receipt => getCairoDateKey(receipt.timestamp) === dateKey)
+    .map(receipt => ({
       ...receipt,
-      items: receipt.items?.map((item) => ({ ...item })),
+      items: receipt.items?.map(item => ({ ...item })),
     }))
-    .sort((left, right) => right.timestamp.localeCompare(left.timestamp));
+    .sort((left, right) => right.timestamp.localeCompare(left.timestamp))
 }
